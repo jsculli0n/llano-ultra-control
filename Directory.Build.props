@@ -3,7 +3,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <NuGetAuditMode>all</NuGetAuditMode>
-    <Version>1.0.9</Version>
+    <Version>1.0.10</Version>
     <Authors>Llano Ultra Monitor contributors</Authors>
     <Copyright>Copyright (c) 2026 Llano Ultra Monitor contributors</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

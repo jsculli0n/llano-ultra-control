@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.0.10
+
+- Fixed the desktop stats overlay appearing too far from the selected edge after Windows sign-in. It now uses the primary display’s current work area and repositions when its size or display scaling changes.
+
 ## 1.0.9
 
 - The MSI starts the telemetry helper and other elevated app operations through a native launcher that replaces the inherited environment before .NET loads. Existing Windows startup tasks and sensor-access approvals keep working with the same executable path.

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Llano.Core;
 
 namespace Llano.App;
@@ -55,7 +56,9 @@ internal sealed class StatsOverlayWindow : Window
             const int extendedStyle = -20, transparent = 0x20, toolWindow = 0x80, noActivate = 0x08000000;
             SetWindowLong(hwnd, extendedStyle, GetWindowLong(hwnd, extendedStyle) | transparent | toolWindow | noActivate);
         };
-        SizeChanged += (_, _) => Position();
+        // Read the native window bounds after WPF has applied the layout change.
+        SizeChanged += (_, _) => Dispatcher.InvokeAsync(Position, DispatcherPriority.Loaded);
+        DpiChanged += (_, _) => Dispatcher.InvokeAsync(Position, DispatcherPriority.Loaded);
     }
 
     public void Configure(StatsOverlaySettings next, AppTheme appTheme)
@@ -93,7 +96,6 @@ internal sealed class StatsOverlayWindow : Window
             }
             cells.Children.Add(row);
         }
-        Position();
     }
 
     public void SetReading(StatsMetrics metric, double? value, bool estimated = false)
@@ -111,18 +113,28 @@ internal sealed class StatsOverlayWindow : Window
 
     public void Position()
     {
-        if (settings is not { } current) return;
-        Rect area = SystemParameters.WorkArea;
-        const int padding = 12;
-        MaxWidth = Math.Max(1, area.Width - 2 * padding);
-        Left = current.Position switch
+        if (!IsVisible || settings is not { } current) return;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        const uint getWorkArea = 0x0030;
+        // Use the current primary work area and window bounds in physical pixels.
+        if (!SystemParametersInfo(getWorkArea, 0, out var area, 0) || area.Width <= 0 ||
+            !GetWindowRect(hwnd, out var window)) return;
+
+        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        int padding = (int)Math.Round(12 * scale);
+        MaxWidth = Math.Max(1, (area.Width - 2 * padding) / scale);
+        int left = current.Position switch
         {
             StatsPosition.TopLeft or StatsPosition.BottomLeft => area.Left + padding,
-            StatsPosition.TopCenter or StatsPosition.BottomCenter => area.Left + (area.Width - ActualWidth) / 2,
-            _ => Math.Max(area.Left + padding, area.Right - ActualWidth - padding)
+            StatsPosition.TopCenter or StatsPosition.BottomCenter => area.Left + (area.Width - window.Width) / 2,
+            _ => Math.Max(area.Left + padding, area.Right - window.Width - padding)
         };
-        Top = current.Position is StatsPosition.BottomLeft or StatsPosition.BottomCenter or StatsPosition.BottomRight
-            ? area.Bottom - ActualHeight - padding : area.Top + padding;
+        int top = current.Position is StatsPosition.BottomLeft or StatsPosition.BottomCenter or StatsPosition.BottomRight
+            ? area.Bottom - window.Height - padding : area.Top + padding;
+
+        const uint noSize = 0x0001, noZOrder = 0x0004, noActivate = 0x0010;
+        if (window.Left != left || window.Top != top)
+            SetWindowPos(hwnd, IntPtr.Zero, left, top, 0, 0, noSize | noZOrder | noActivate);
     }
 
     private static Brush Brush(byte alpha, byte red, byte green, byte blue)
@@ -131,6 +143,26 @@ internal sealed class StatsOverlayWindow : Window
         brush.Freeze();
         return brush;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left, Top, Right, Bottom;
+        public readonly int Width => Right - Left;
+        public readonly int Height => Bottom - Top;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint action, uint parameter, out NativeRect result, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr window, out NativeRect bounds);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static extern int GetWindowLong(IntPtr window, int index);

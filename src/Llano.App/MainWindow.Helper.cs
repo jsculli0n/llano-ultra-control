@@ -109,7 +109,7 @@ public partial class MainWindow
                 usingHelperReadings = true;
             }
         }
-        UpdateHelperStatus();
+        if (DashboardVisible) UpdateHelperStatus();
         return usingHelperReadings;
     }
 

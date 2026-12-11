@@ -78,8 +78,9 @@ public partial class MainWindow
         if (!estimateCpuClock) windowsCpuClock.Stop();
         fpsCapture.SetEnabled(captureFps && !UseTelemetryHelper);
         var helper = UseTelemetryHelper ? telemetry.Snapshot?.Reply : null;
-        FpsStatus.Text = !captureFps ? "" : UseTelemetryHelper ? helper?.FpsStatus ?? telemetry.Status ?? "Starting the telemetry helper…" :
-            fpsCapture.Status ?? "FPS follows the foreground app.";
+        if (DashboardVisible)
+            FpsStatus.Text = !captureFps ? "" : UseTelemetryHelper ? helper?.FpsStatus ?? telemetry.Status ?? "Starting the telemetry helper…" :
+                fpsCapture.Status ?? "FPS follows the foreground app.";
         if (!options.Enabled || options.Metrics == StatsMetrics.None)
         {
             if (statsOverlay?.IsVisible == true) statsOverlay.Hide();

@@ -80,7 +80,7 @@ public partial class MainWindow
             }
             PowerMessage.Text = turnOn ? "Cooler is on." : "Cooler is off.";
         }
-        catch (Exception error) when (error is IOException or Win32Exception)
+        catch (Exception error) when (error is IOException or Win32Exception or TimeoutException)
         {
             PowerMessage.Text = atSignIn ? $"Couldn’t turn on the cooler at sign-in. {error.Message}" : error.Message;
         }
@@ -97,17 +97,18 @@ public partial class MainWindow
         {
             if (!isCurrent()) return null;
             var devices = HidCooler.Find();
-            if (devices.Count != 1 || devices[0].DevicePath != expected.DevicePath ||
-                devices[0].ReadStatus() is not { } observed)
+            if (devices.Count != 1 || devices[0].DevicePath != expected.DevicePath)
                 throw new IOException("Connect one V12 Ultra over USB to change its power.");
-            return observed.Powered == powered ? observed : devices[0].SetPower(observed, powered, isCurrent, verify);
+            var device = devices[0];
+            var observed = device.ReadStatus(out string? failure) ?? throw new IOException(failure);
+            return observed.Powered == powered ? observed : device.SetPower(observed, powered, isCurrent, verify);
         }
     }
 
     private void WindowsSessionEnding(object sender, SessionEndingCancelEventArgs e)
     {
         if (e.ReasonSessionEnding != ReasonSessionEnding.Shutdown || !settings.PowerOffAtShutdown ||
-            simulate || closing || cooler is not { } expected) return;
+            simulate || closing || usbOperationStalled || cooler is not { } expected) return;
 
         Interlocked.Increment(ref controlGeneration);
         var budget = Stopwatch.StartNew();
@@ -116,7 +117,7 @@ public partial class MainWindow
         var send = Task.Run(() =>
         {
             try { ChangeDevicePower(expected, false, HasTime, verify: false); }
-            catch (Exception error) when (error is IOException or Win32Exception) { Debug.WriteLine(error.Message); }
+            catch (Exception error) when (error is IOException or Win32Exception or TimeoutException) { Debug.WriteLine(error.Message); }
         });
         // Keep the session-ending callback brief. USB may already have been suspended by Windows.
         send.Wait(limit);

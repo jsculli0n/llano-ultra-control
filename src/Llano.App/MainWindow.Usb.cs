@@ -9,6 +9,8 @@ public partial class MainWindow
     private async Task ScanCoolerAsync(int? rpm)
     {
         scanning = true;
+        usbOperationStalled = false;
+        scanStarted = clock.Elapsed;
         string? expected = cooler?.DevicePath;
         string? owned = controlledDevice;
         var lighting = pendingLighting;
@@ -21,38 +23,38 @@ public partial class MainWindow
         bool attemptedWrite = false;
         try
         {
-            var (devices, status, overrideDetected, writeConfirmed) = await Task.Run(() =>
+            var (devices, status, failure, overrideDetected, writeConfirmed) = await Task.Run(() =>
             {
-                var (devices, observed) = coolerDiscovery.Poll(clock.Elapsed);
-                if (devices.Count != 1) return (devices, observed, false, false);
+                var (devices, observed, failure) = coolerDiscovery.Poll(clock.Elapsed);
+                if (devices.Count != 1) return (devices, observed, failure, false, false);
                 var found = devices[0];
-                if (observed is null || found.DevicePath != expected || !IsCurrent()) return (devices, observed, false, false);
+                if (observed is null || found.DevicePath != expected || !IsCurrent()) return (devices, observed, failure, false, false);
                 if (observed is { Powered: true, SoftwareControl: false } && found.DevicePath == owned)
-                    return (devices, observed, true, false);
+                    return (devices, observed, null, true, false);
                 if (!observed.Powered || (lighting is null && (rpm is null || observed.SoftwareControl && observed.SettingRpm == rpm)))
-                    return (devices, observed, false, false);
-                (devices, observed) = coolerDiscovery.Poll(clock.Elapsed, force: true);
+                    return (devices, observed, null, false, false);
+                (devices, observed, failure) = coolerDiscovery.Poll(clock.Elapsed, force: true);
                 if (devices.Count != 1 || devices[0].DevicePath != expected || observed is not { Powered: true } || !IsCurrent())
-                    return (devices, observed, false, false);
+                    return (devices, observed, failure, false, false);
                 found = devices[0];
-                if (!observed.SoftwareControl && found.DevicePath == owned) return (devices, observed, true, false);
+                if (!observed.SoftwareControl && found.DevicePath == owned) return (devices, observed, null, true, false);
                 try
                 {
                     lock (usbWriteGate)
                     {
-                        if (!IsCurrent()) return (devices, observed, false, false);
+                        if (!IsCurrent()) return (devices, observed, null, false, false);
                         attemptedWrite = true;
                         var applied = found.Apply(observed, rpm, lighting, IsCurrent);
-                        return (devices, applied, false, applied is not null);
+                        return (devices, applied, null, false, applied is not null);
                     }
                 }
                 catch (Exception error) when (error is IOException or Win32Exception)
                 {
-                    if (!IsCurrent()) return (devices, observed, false, false);
-                    (devices, observed) = coolerDiscovery.Poll(clock.Elapsed, force: true);
+                    if (!IsCurrent()) return (devices, observed, null, false, false);
+                    (devices, observed, failure) = coolerDiscovery.Poll(clock.Elapsed, force: true);
                     if (devices.Count != 1 || devices[0].DevicePath != expected || observed is not { Powered: true })
-                        return (devices, observed, false, false);
-                    if (!observed.SoftwareControl && found.DevicePath == owned) return (devices, observed, true, false);
+                        return (devices, observed, failure, false, false);
+                    if (!observed.SoftwareControl && found.DevicePath == owned) return (devices, observed, null, true, false);
                     throw;
                 }
             });
@@ -65,6 +67,7 @@ public partial class MainWindow
             }
             cooler = devices.Count == 1 ? devices[0] : null;
             coolerStatus = status;
+            usbReadFailure = failure;
             if (status is not { Powered: true } || controlledDevice != cooler?.DevicePath) controlledDevice = null;
             if (overrideDetected && IsCurrent())
             {
@@ -87,29 +90,37 @@ public partial class MainWindow
                 _ => $"Windows reports {devices.Count} matching HID interfaces. Connect one cooler for diagnostics."
             };
             DeviceState.Text = devices.Count == 1 ? "V12 Ultra detected" : hidSummary;
-            HidDetails.Text = status is null ? hidSummary :
+            HidDetails.Text = status is null ? $"{hidSummary}\n{failure}".TrimEnd() :
                 $"{hidSummary}\nReported setting {status.SettingRpm:N0} RPM  ·  {(status.SoftwareControl ? "Software control" : "Physical dial")}";
-            UpdateControlAvailability();
+            if (DashboardVisible) UpdateControlAvailability();
         }
         catch (Exception error)
         {
             if (closing || powerChanging || !IsCurrent()) return;
             if (attemptedWrite)
             {
+                if (error is TimeoutException)
+                {
+                    coolerStatus = null;
+                    usbReadFailure = error.Message;
+                    HidDetails.Text = $"{hidSummary}\n{usbReadFailure}";
+                }
                 if (rpm.HasValue) PauseControl();
                 ShowMessage($"Couldn’t apply the cooler settings. {error.Message}");
                 return;
             }
             cooler = null;
             coolerStatus = null;
+            usbReadFailure = null;
             hidSummary = $"USB detection failed. {error.Message}";
             DeviceState.Text = hidSummary;
             HidDetails.Text = hidSummary;
-            UpdateControlAvailability();
+            if (DashboardVisible) UpdateControlAvailability();
         }
         finally
         {
             scanning = false;
+            usbOperationStalled = false;
             lightingInFlight = false;
             if (!closing)
             {

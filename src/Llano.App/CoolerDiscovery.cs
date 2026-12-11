@@ -10,18 +10,19 @@ internal sealed class CoolerDiscovery
     private TimeSpan nextDiscovery;
     private bool previouslyResponded;
 
-    public (IReadOnlyList<HidCooler> Devices, V12UltraStatus? Status) Poll(TimeSpan now, bool force = false)
+    public (IReadOnlyList<HidCooler> Devices, V12UltraStatus? Status, string? Failure) Poll(TimeSpan now, bool force = false)
     {
         bool discovered = force || now >= nextDiscovery;
         if (discovered) Discover(now);
-        var status = devices.Count == 1 ? devices[0].ReadStatus() : null;
+        string? failure = null;
+        var status = devices.Count == 1 ? devices[0].ReadStatus(out failure) : null;
         if (!discovered && previouslyResponded && status is null)
         {
             Discover(now);
-            if (devices.Count == 1) status = devices[0].ReadStatus();
+            status = devices.Count == 1 ? devices[0].ReadStatus(out failure) : null;
         }
         previouslyResponded = status is not null;
-        return (devices, status);
+        return (devices, status, devices.Count == 1 ? failure : null);
     }
 
     private void Discover(TimeSpan now)

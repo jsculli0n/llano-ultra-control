@@ -141,7 +141,7 @@ public partial class MainWindow
         UsbHelp.Text = simulate ? "Turn off Simulation in Diagnostics to send commands to the cooler." :
             coolerStatus is { Powered: false } ? "Turn on the cooler here or hold its physical power button." :
             cooler is null ? "Connect one V12 Ultra using its USB data cable and plug in its power adapter." :
-            coolerStatus is null ? "The HID interface is visible. Check the power adapter and reconnect the USB data cable if it still doesn’t respond." : "";
+            coolerStatus is null ? usbReadFailure ?? "Waiting for the cooler to respond over USB." : "";
 
         string action = simulate ? "" : coolerStatus switch
         {

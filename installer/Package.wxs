@@ -50,13 +50,18 @@
                   Execute="commit" Impersonate="yes" Return="ignore" />
     <CustomAction Id="RemovePreferencesWithoutRollback" BinaryRef="RemovePreferencesExe" ExeCommand=""
                   Execute="deferred" Impersonate="yes" Return="ignore" />
-    <CustomAction Id="RemoveStartupTasks" FileRef="AppExe" ExeCommand="--remove-startup-tasks"
+    <CustomAction Id="RemoveStartupTasks" BinaryRef="RemovePreferencesExe" ExeCommand="--remove-startup-tasks"
+                  Execute="commit" Impersonate="no" Return="ignore" />
+    <CustomAction Id="RemoveStartupTasksWithoutRollback" BinaryRef="RemovePreferencesExe" ExeCommand="--remove-startup-tasks"
                   Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
-      <Custom Action="RemoveStartupTasks" Before="RemoveFiles" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="RemovePreferences" After="RemoveFiles"
               Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT RollbackDisabled" />
       <Custom Action="RemovePreferencesWithoutRollback" After="RemovePreferences"
+              Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND RollbackDisabled" />
+      <Custom Action="RemoveStartupTasks" After="RemovePreferencesWithoutRollback"
+              Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT RollbackDisabled" />
+      <Custom Action="RemoveStartupTasksWithoutRollback" After="RemoveStartupTasks"
               Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND RollbackDisabled" />
     </InstallExecuteSequence>
   </Package>

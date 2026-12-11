@@ -150,34 +150,7 @@ internal static class StartupRegistration
             $"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;{sid})");
     }
 
-    public static bool RemoveInstalledTasks()
-    {
-        if (!IsInstalled || !IsElevated) return false;
-        try
-        {
-            dynamic root = Root();
-            bool removedAll = true;
-            foreach (dynamic task in root.GetTasks(1))
-            {
-                string name = task.Name;
-                bool telemetry = name.StartsWith(TelemetryPrefix + "S-1-", StringComparison.OrdinalIgnoreCase);
-                if (!telemetry && !name.StartsWith(TaskPrefix + "S-1-", StringComparison.OrdinalIgnoreCase)) continue;
-                try
-                {
-                    if (IsOwnTask(task, telemetry ? TelemetryArgument : "--tray"))
-                        root.DeleteTask(name, 0);
-                }
-                catch (Exception error) when (error.HResult == TaskNotFound) { }
-                catch (Exception error)
-                {
-                    Debug.WriteLine(error);
-                    removedAll = false;
-                }
-            }
-            return removedAll;
-        }
-        catch (Exception error) { Debug.WriteLine(error); return false; }
-    }
+    public static bool RemoveInstalledTasks() => IsInstalled && IsElevated && ScheduledTaskCleanup.Remove(InstalledPath);
 
     private static bool IsOwnTask(dynamic task, string argument)
     {

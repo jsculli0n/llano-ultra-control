@@ -2,7 +2,9 @@
 
 An open-source, lightweight alternative to Myth.cool for the Llano V12 Ultra cooling pad. Control the external fan and RGB lighting over USB, see how cooling responds to CPU and GPU temperatures, and keep an eye on performance with a compact desktop overlay.
 
-**[Download the Windows MSI](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.0.10/LlanoUltraControl-1.0.10-win-x64.msi)** · **[Download the portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.0.10/LlanoUltraControl-1.0.10-win-x64-portable.zip)** · [Release notes and checksums](https://github.com/jsculli0n/llano-ultra-control/releases/latest)
+**[Download the Windows MSI](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.0.11/LlanoUltraControl-1.0.11-win-x64.msi)** · **[Download the portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.0.11/LlanoUltraControl-1.0.11-win-x64-portable.zip)** · [Release notes and checksums](https://github.com/jsculli0n/llano-ultra-control/releases/latest)
+
+If the .NET 10 Desktop Runtime (x64) is already installed, use the [small portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.0.11/LlanoUltraControl-1.0.11-win-x64-portable-small.zip).
 
 ![Cooling dashboard in Ember Red with the Balanced preset, cooler RPM, CPU and GPU temperatures, and cooling history](docs/images/cooling.png)
 

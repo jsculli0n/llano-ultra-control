@@ -12,9 +12,10 @@ if (args is ["--probe"] or ["--listen"])
     foreach (var device in devices)
     {
         Console.WriteLine(device.Identity);
-        if (device.ReadStatus() is { } status)
+        if (device.ReadStatus(out string? failure) is { } status)
             Console.WriteLine($"Power: {(status.Powered ? "on" : "off")}. Reported speed setting: {status.SettingRpm} RPM. RGB effect: {status.LightingEffectIndex}, " +
                 $"color: {status.LightingColorIndex}, motion level: {status.LightingSpeed + 1}, brightness: {status.BrightnessPercent}%.");
+        else Console.WriteLine(failure);
     }
     if (args[0] == "--listen" && devices.Count == 1)
     {
@@ -28,6 +29,16 @@ var limits = new SpeedLimits(300, 2800, 100);
 var curve = new[] { new CurvePoint(40, 800), new CurvePoint(80, 2400) };
 var profile = new FanProfile { SharedSensors = ["cpu", "gpu"], SharedCurve = curve, MaximumRpm = 2330 };
 var controller = new FanController(limits);
+
+var unverifiedHid = new HidCooler(new(0x1602, 0xFF00, 1, 65, 65, 9), "");
+Equal<V12UltraStatus?>(null, unverifiedHid.ReadStatus(out string? unverifiedFailure), "skip status on an unverified HID revision");
+Equal(true, unverifiedFailure?.Contains("skipped", StringComparison.Ordinal) == true, "explain why the status read was skipped");
+if (OperatingSystem.IsWindows())
+{
+    var missingHid = new HidCooler(new(0x1601, 0xFF00, 1, 65, 65, 9), "");
+    Equal<V12UltraStatus?>(null, missingHid.ReadStatus(out string? openFailure), "handle an invalid HID path");
+    Equal(true, openFailure?.Contains("Windows error", StringComparison.Ordinal) == true, "include the Windows HID open error");
+}
 Equal<V12UltraStatus?>(new(800, 1, 1), V12UltraStatus.Decode(Convert.FromHexString("00881400010102144B")), "800 RPM status fixture");
 Equal<V12UltraStatus?>(new(1200, 1, 1), V12UltraStatus.Decode(Convert.FromHexString("00882400010102143B")), "1200 RPM status fixture");
 Equal<V12UltraStatus?>(null, V12UltraStatus.Decode(Convert.FromHexString("00882400010102143A")), "reject wrong status checksum");

@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.0.11
+
+- USB diagnostics now distinguish an unverified HID layout, Windows errors, timeouts, and unexpected replies. The app requests cancellation when a feature transfer stalls.
+- The app skips hidden dashboard updates, checks USB less often while idle, and polls detailed sensors as needed. The FPS overlay limits capture to the foreground process.
+- The MSI cleans up scheduled tasks at uninstall commit when rollback is enabled.
+- Added a smaller portable ZIP for systems with the .NET 10 Desktop Runtime (x64) already installed.
+
 ## 1.0.10
 
 - Fixed the desktop stats overlay appearing too far from the selected edge after Windows sign-in. It now uses the primary display’s current work area and repositions when its size or display scaling changes.

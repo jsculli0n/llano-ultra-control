@@ -45,11 +45,15 @@ public partial class MainWindow : Window
     private HidCooler? cooler;
     private V12UltraStatus? coolerStatus;
     private string hidSummary = "Checking for a V12 Ultra.";
+    private string? usbReadFailure;
     private string? message;
     private bool initialized;
     private bool loading;
     private bool simulate;
     private bool scanning;
+    private bool usbOperationStalled;
+    private TimeSpan scanStarted;
+    private TimeSpan nextUsbPoll;
     private bool closing;
     private TimeSpan sensorValidAfter = TimeSpan.MinValue;
     private string[] sensorKeys = [];
@@ -87,7 +91,7 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => UpdateVisiblePage();
         StateChanged += (_, _) =>
         {
-            if (initialized) UpdateLighting();
+            if (initialized) UpdateVisiblePage();
         };
         Closing += WindowClosing;
         Application.Current.Exit += ApplicationExiting;
@@ -130,6 +134,7 @@ public partial class MainWindow : Window
 
     private void Refresh()
     {
+        UpdateSensorDemand();
         var live = monitor.Snapshot;
         TimeSpan now = clock.Elapsed;
         readingTime = now;
@@ -142,8 +147,6 @@ public partial class MainWindow : Window
                     DemoGpuLoss.IsChecked == true ? null : DemoGpu.Value, now)
             ];
             temperatureSensors = readings;
-            DemoCpuLabel.Text = $"Simulated CPU temperature  ·  {DemoCpu.Value:0}°C";
-            DemoGpuLabel.Text = $"Simulated GPU temperature  ·  {DemoGpu.Value:0}°C";
         }
         else
         {
@@ -155,24 +158,76 @@ public partial class MainWindow : Window
         var gpu = PreferredTemperature(Component.Gpu);
         hasUsableCpuTemperature = cpu is { Value: double cpuTemperature } &&
             new Temperature(cpuTemperature, cpu.SampledAt).IsFresh(now);
-        CpuTile.Text = cpu?.Display ?? "Unavailable";
-        GpuTile.Text = gpu?.Display ?? "Unavailable";
-        CpuSource.Text = cpu?.Name ?? "";
-        GpuSource.Text = gpu?.Hardware ?? "";
-        CpuTile.ToolTip = cpu?.Caption;
-        GpuTile.ToolTip = gpu?.Caption;
-        UpdateSensorSummaries(cpu, gpu, live != SensorSnapshot.Empty);
-        SensorSource.Text = simulate ? "Simulated CPU and GPU inputs" :
-            usingHelperReadings ? "CPU readings available through the telemetry helper." : live.Status;
-        UpdateSensorSelectors();
-        if (IsVisible && Navigation.SelectedItem == SensorsPage) UpdateReadingsGrid();
+        if (DashboardVisible)
+        {
+            if (simulate)
+            {
+                DemoCpuLabel.Text = $"Simulated CPU temperature  ·  {DemoCpu.Value:0}°C";
+                DemoGpuLabel.Text = $"Simulated GPU temperature  ·  {DemoGpu.Value:0}°C";
+            }
+            CpuTile.Text = cpu?.Display ?? "Unavailable";
+            GpuTile.Text = gpu?.Display ?? "Unavailable";
+            CpuSource.Text = cpu?.Name ?? "";
+            GpuSource.Text = gpu?.Hardware ?? "";
+            CpuTile.ToolTip = cpu?.Caption;
+            GpuTile.ToolTip = gpu?.Caption;
+            UpdateSensorSummaries(cpu, gpu, live != SensorSnapshot.Empty);
+            SensorSource.Text = simulate ? "Simulated CPU and GPU inputs" :
+                usingHelperReadings ? "CPU readings available through the telemetry helper." : live.Status;
+            if (Navigation.SelectedItem == FanPage) UpdateSensorSelectors();
+            if (Navigation.SelectedItem == SensorsPage) UpdateReadingsGrid();
+        }
+
+        if (scanning && !usbOperationStalled && now - scanStarted >= TimeSpan.FromSeconds(5))
+        {
+            usbOperationStalled = true;
+            Interlocked.Increment(ref controlGeneration);
+            coolerStatus = null;
+            usbReadFailure = "Windows is still completing a USB operation. Reconnect the cooler if it does not recover.";
+            HidDetails.Text = $"{hidSummary}\n{usbReadFailure}";
+        }
 
         var decision = controller.Update(now, CurrentTemperatures(cpu, gpu),
             connected: !driveHardware || coolerStatus is { Powered: true },
             currentRpm: simulate ? lastDecision.TargetRpm :
                 driveHardware && coolerStatus is { Powered: true } status ? status.SettingRpm : null);
         lastDecision = decision;
-        UpdateCoolingDashboard(decision, cpu, gpu);
+        int? observedRpm = simulate ? decision.TargetRpm : coolerStatus is { } current
+            ? current.Powered ? current.SettingRpm : 0 : null;
+        RecordHistory(observedRpm, cpu, gpu);
+        UpdateStatsOverlay(observedRpm, cpu, gpu);
+        if (DashboardVisible) UpdateFanDashboard(decision);
+        pauseMenu.Enabled = controller.Enabled;
+        resumeMenu.Enabled = !controller.Enabled && runningProfile is not null;
+        string trayText = decision.State == FanState.SensorFallback ? "Llano Ultra Control · Sensor unavailable" :
+            controller.Enabled && decision.TargetRpm is int target ? $"Llano Ultra Control · {target:N0} RPM" : "Llano Ultra Control";
+        if (tray.Text != trayText) tray.Text = trayText;
+        TryPowerOnAtSignIn(now);
+        bool fastUsb = DashboardVisible || driveHardware && controller.Enabled || pendingLighting is not null || signInPower is not null ||
+            settings.StatsOverlay is { Enabled: true } overlay && overlay.Metrics.HasFlag(StatsMetrics.CoolerRpm);
+        if (!scanning && !powerChanging && !closing && (fastUsb || now >= nextUsbPoll))
+        {
+            nextUsbPoll = now + TimeSpan.FromSeconds(4);
+            _ = ScanCoolerAsync(driveHardware ? decision.TargetRpm : null);
+        }
+    }
+
+    private bool DashboardVisible => IsVisible && WindowState != WindowState.Minimized;
+
+    private void UpdateSensorDemand()
+    {
+        bool detailed = DashboardVisible && (Navigation.SelectedItem == SensorsPage || Navigation.SelectedItem == FanPage) ||
+            controller.Enabled && runningProfile is { Mode: FanMode.SharedCurve } profile &&
+            profile.ActiveSensors.Any(id => !IsHardwareCpuSensor(id) &&
+                !id.StartsWith("lhm:/gpu", StringComparison.Ordinal) &&
+                !id.StartsWith("hwinfo:", StringComparison.Ordinal) && id is not (DemoCpuId or DemoGpuId));
+        var overlay = settings.StatsOverlay;
+        monitor.SetDemand(!simulate && detailed, !simulate && overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.MemoryUsage));
+    }
+
+    private void UpdateFanDashboard(FanDecision decision)
+    {
+        UpdateCoolingDashboard(decision);
         bool automatic = runningProfile?.Mode == FanMode.Automatic;
         string rpm = decision.TargetRpm is { } target ? $"{target:N0} RPM" : "—";
         string action = driveHardware ? "" : " preview";
@@ -190,14 +245,8 @@ public partial class MainWindow : Window
             _ => "Cooling paused"
         };
         FanStatus.Foreground = (Brush)FindResource(decision.State == FanState.SensorFallback ? "Warning" : "Muted");
-        pauseMenu.Enabled = controller.Enabled;
-        resumeMenu.Enabled = !controller.Enabled && runningProfile is not null;
         UpdateControlAvailability();
-        tray.Text = decision.State == FanState.SensorFallback ? "Llano Ultra Control · Sensor unavailable" :
-            controller.Enabled ? $"Llano Ultra Control · {rpm}" : "Llano Ultra Control";
         Footer.Text = message ?? "";
-        TryPowerOnAtSignIn(now);
-        if (!scanning && !powerChanging && !closing) _ = ScanCoolerAsync(driveHardware ? decision.TargetRpm : null);
     }
 
     private void UpdateControlAvailability()
@@ -248,10 +297,9 @@ public partial class MainWindow : Window
 
     private void UpdateVisiblePage()
     {
-        if (!initialized) return;
-        if (IsVisible && Navigation.SelectedItem == SensorsPage) UpdateReadingsGrid();
-        if (IsVisible && Navigation.SelectedItem == OverviewPage) ShowHistory(DateTimeOffset.UtcNow);
-        UpdateControlAvailability();
+        if (!initialized || closing) return;
+        if (DashboardVisible && Navigation.SelectedItem == OverviewPage) ShowHistory(DateTimeOffset.UtcNow);
+        Refresh();
         UpdateLighting();
     }
 

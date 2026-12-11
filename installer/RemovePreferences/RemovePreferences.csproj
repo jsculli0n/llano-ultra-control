@@ -2,10 +2,13 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
     <LangVersion>latestMajor</LangVersion>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Llano.Core/AppDataFiles.cs" Link="AppDataFiles.cs" />
+    <Compile Include="../../src/Llano.App/ScheduledTaskCleanup.cs" Link="ScheduledTaskCleanup.cs" />
+    <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 </Project>

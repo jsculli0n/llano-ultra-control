@@ -5,6 +5,7 @@ Use Windows 11 x64 and the latest serviced [.NET 10 SDK](https://dotnet.microsof
 ```powershell
 .\build.cmd
 .\build.cmd --portable
+.\build.cmd --portable-small
 .\build.cmd --installer
 .\build.cmd --release
 ```
@@ -13,8 +14,9 @@ Use Windows 11 x64 and the latest serviced [.NET 10 SDK](https://dotnet.microsof
 | --- | --- |
 | `.\build.cmd` | Builds the app and runs the controller, settings, history, USB protocol, and FPS parsing checks. |
 | `.\build.cmd --portable` | Publishes a self-contained build in `artifacts\publish`. |
+| `.\build.cmd --portable-small` | Publishes in `artifacts\publish-small` for machines with the .NET 10 Desktop Runtime (x64). |
 | `.\build.cmd --installer` | Also builds the MSI with WiX. |
-| `.\build.cmd --release` | Packages the ZIP, MSI, notices, and checksums in `artifacts\release-<version>`. |
+| `.\build.cmd --release` | Packages both ZIP variants, the MSI, notices, and checksums in `artifacts\release-<version>`. |
 
 Run `.\artifacts\publish\LlanoUltraControl.exe --demo` to use simulation. Set `LLANO_PUBLISH_DIR` to publish into a different folder.
 

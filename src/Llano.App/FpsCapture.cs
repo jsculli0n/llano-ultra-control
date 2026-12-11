@@ -12,6 +12,7 @@ internal sealed class FpsCapture(bool helperSession = false)
     private readonly object gate = new();
     private readonly Dictionary<ulong, (int Count, double Milliseconds)> chains = new();
     private uint foreground;
+    private bool enabled;
     private CancellationTokenSource? request;
     private Task worker = Task.CompletedTask;
     private string? status;
@@ -19,43 +20,50 @@ internal sealed class FpsCapture(bool helperSession = false)
 
     public void SetEnabled(bool enabled)
     {
-        if (enabled == (request is not null)) return;
-        if (!enabled)
-        {
-            var stopping = request!;
-            stopping.Cancel();
-            _ = worker.ContinueWith(_ => stopping.Dispose(), TaskScheduler.Default);
-            request = null;
-            lock (gate) chains.Clear();
-            Volatile.Write(ref status, null);
-            return;
-        }
-        var source = new CancellationTokenSource();
-        request = source;
-        var previous = worker;
-        worker = Task.Run(async () =>
-        {
-            await previous;
-            if (!source.IsCancellationRequested) await CaptureAsync(source.Token);
-        });
+        this.enabled = enabled;
+        if (!enabled) SetTarget(0);
     }
 
     public double? Read()
     {
+        if (!enabled) return null;
         _ = GetWindowThreadProcessId(GetForegroundWindow(), out uint active);
         if (active == (uint)Environment.ProcessId) active = 0;
+        SetTarget(active);
         lock (gate)
         {
-            if (foreground != active)
-            {
-                Volatile.Write(ref foreground, active);
-                chains.Clear();
-            }
             if (chains.Count == 0) return null;
             var main = chains.Values.MaxBy(entry => entry.Count);
             chains.Clear();
             return 1000 * main.Count / main.Milliseconds;
         }
+    }
+
+    private void SetTarget(uint target)
+    {
+        if (foreground == target) return;
+        lock (gate)
+        {
+            Volatile.Write(ref foreground, target);
+            chains.Clear();
+        }
+        if (request is { } stopping)
+        {
+            stopping.Cancel();
+            _ = worker.ContinueWith(_ => stopping.Dispose(), TaskScheduler.Default);
+            request = null;
+        }
+        Volatile.Write(ref status, null);
+        if (target == 0) return;
+
+        var source = request = new CancellationTokenSource();
+        var stop = source.Token;
+        var previous = worker;
+        worker = Task.Run(async () =>
+        {
+            await previous;
+            if (!stop.IsCancellationRequested) await CaptureAsync(target, stop);
+        });
     }
 
     public void StopForExit()
@@ -64,7 +72,7 @@ internal sealed class FpsCapture(bool helperSession = false)
         worker.Wait(TimeSpan.FromSeconds(2));
     }
 
-    private async Task CaptureAsync(CancellationToken token)
+    private async Task CaptureAsync(uint target, CancellationToken token)
     {
         if (!File.Exists(Executable))
         {
@@ -84,6 +92,7 @@ internal sealed class FpsCapture(bool helperSession = false)
             }
             Volatile.Write(ref status, null);
             using var process = Process.Start(Command("--session_name", session, "--stop_existing_session", "--output_stdout",
+                "--process_id", target.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 "--no_console_stats", "--no_track_input", "--no_track_gpu", "--v2_metrics",
                 "--exclude", StartupRegistration.LauncherName, "--exclude", StartupRegistration.AppHostName));
             if (process is null) return;
@@ -96,11 +105,12 @@ internal sealed class FpsCapture(bool helperSession = false)
                     if (line.StartsWith("Application,ProcessID,SwapChainAddress,", StringComparison.Ordinal))
                         PresentMonCsv.TryReadHeader(line, out format);
                     else
-                        ReadFrame(line, format);
+                        ReadFrame(line, format, target);
                 }
                 await process.WaitForExitAsync(token);
                 Debug.WriteLine($"PresentMon exited with code {process.ExitCode}.");
-                Volatile.Write(ref status, await accessDenied
+                bool denied = await accessDenied;
+                if (!token.IsCancellationRequested) Volatile.Write(ref status, denied
                     ? StartupRegistration.IsElevated ? "Windows denied access to FPS capture."
                         : StartupRegistration.IsInstalled
                         ? "Windows denied FPS capture. Go to Settings → General and enable sensor and FPS access."
@@ -116,17 +126,16 @@ internal sealed class FpsCapture(bool helperSession = false)
         catch (Exception error) when (error is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             Debug.WriteLine(error);
-            Volatile.Write(ref status, "FPS capture couldn’t start.");
+            if (!token.IsCancellationRequested) Volatile.Write(ref status, "FPS capture couldn’t start.");
         }
     }
 
-    private void ReadFrame(string line, PresentMonCsv format)
+    private void ReadFrame(string line, PresentMonCsv format, uint target)
     {
-        uint active = Volatile.Read(ref foreground);
-        if (!format.TryReadFrame(line, active, out ulong chain, out double interval)) return;
+        if (!format.TryReadFrame(line, target, out ulong chain, out double interval)) return;
         lock (gate)
         {
-            if (active != foreground) return;
+            if (target != foreground) return;
             var last = chains.GetValueOrDefault(chain);
             chains[chain] = (last.Count + 1, last.Milliseconds + interval);
         }

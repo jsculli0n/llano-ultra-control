@@ -18,6 +18,7 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
     private const string InterfacePrefix = @"\\?\hid#vid_374a&pid_b101";
     private const uint BufferSmall = 0x1A;
     private const uint HidSuccess = 0x00110000;
+    private static readonly TimeSpan FeatureTimeout = TimeSpan.FromSeconds(1);
     private bool Supported => Identity is { Revision: 0x1601, UsagePage: 0xFF00, Usage: 1, Input: 65, Output: 65, Feature: 9 };
 
     public static IReadOnlyList<HidCooler> Find()
@@ -45,17 +46,41 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
         throw new IOException("The HID device list kept changing. Reconnect the cooler and try again.");
     }
 
-    public V12UltraStatus? ReadStatus()
+    public V12UltraStatus? ReadStatus(out string? failure)
     {
-        if (!Supported) return null;
-        using var handle = CreateFile(DevicePath, 0x80000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
-        return ReadStatus(handle, new byte[Identity.Feature]);
+        if (!Supported)
+        {
+            failure = "USB status read skipped. This HID revision or report layout has not been verified.";
+            return null;
+        }
+        try
+        {
+            using var handle = Open(DevicePath, access: 0x80000000, flags: 0);
+            return ReadStatus(handle, new byte[Identity.Feature], out failure);
+        }
+        catch (Win32Exception error)
+        {
+            failure = $"Could not open the cooler HID interface (Windows error {error.NativeErrorCode}).";
+            return null;
+        }
+        catch (Exception error) when (error is TimeoutException or IOException)
+        {
+            failure = error.Message;
+            return null;
+        }
     }
 
-    private static V12UltraStatus? ReadStatus(SafeFileHandle handle, byte[] report)
+    private static V12UltraStatus? ReadStatus(SafeFileHandle handle, byte[] report, out string? failure)
     {
         report[0] = 0;
-        return !handle.IsInvalid && HidD_GetFeature(handle, report, report.Length) ? V12UltraStatus.Decode(report) : null;
+        if (TransferFeature(handle, report, write: false) is int error)
+        {
+            failure = $"USB feature report 0 read failed (Windows error {error}).";
+            return null;
+        }
+        var status = V12UltraStatus.Decode(report);
+        failure = status is null ? $"USB feature report 0 had an unexpected reply ({Convert.ToHexString(report)})." : null;
+        return status;
     }
 
     public V12UltraStatus? SetPower(V12UltraStatus observed, bool powered, Func<bool> isCurrent, bool verify = true)
@@ -72,7 +97,7 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
         {
             Thread.Sleep(80);
             if (!isCurrent()) return null;
-            if (ReadStatus(handle, response) is { } status && status.Powered == powered) return status;
+            if (ReadStatus(handle, response, out _) is { } status && status.Powered == powered) return status;
         }
         if (!isCurrent()) return null;
         throw new IOException("The cooler did not confirm its power state.");
@@ -91,7 +116,7 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
         {
             Thread.Sleep(80);
             if (!isCurrent()) return null;
-            var updated = ReadStatus(handle, response);
+            var updated = ReadStatus(handle, response, out _);
             if (!isCurrent()) return updated;
             if (updated is null || (rpm is int target && (!updated.SoftwareControl || updated.SettingRpm != target))) continue;
             if (lighting is null || (updated.LightingEnabled == lighting.Enabled &&
@@ -104,8 +129,34 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
 
     private static void WriteFeature(SafeFileHandle handle, byte[] report)
     {
-        if (!HidD_SetFeature(handle, report, report.Length))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "USB write failed.");
+        if (TransferFeature(handle, report, write: true) is int error)
+            throw new Win32Exception(error, $"USB feature report 0 write failed (Windows error {error}).");
+    }
+
+    private static int? TransferFeature(SafeFileHandle handle, byte[] report, bool write)
+    {
+        using var thread = OpenThread(1, false, GetCurrentThreadId()); // THREAD_TERMINATE is required by CancelSynchronousIo.
+        if (thread.IsInvalid) throw new IOException("Windows could not set a timeout for the cooler HID transfer.");
+        int cancelled = 0;
+        var deadline = new Timer(_ =>
+        {
+            if (CancelSynchronousIo(thread)) Volatile.Write(ref cancelled, 1);
+        }, null, FeatureTimeout, TimeSpan.FromMilliseconds(100));
+        bool success;
+        int error;
+        try
+        {
+            success = write ? HidD_SetFeature(handle, report, report.Length) : HidD_GetFeature(handle, report, report.Length);
+            error = Marshal.GetLastWin32Error();
+        }
+        finally
+        {
+            // Drain the callback before this worker can start another operation.
+            deadline.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        if (!success && cancelled != 0)
+            throw new TimeoutException(write ? "USB feature report 0 write timed out." : "USB feature report 0 read timed out.");
+        return success ? null : error;
     }
 
     public async Task<string> CaptureAsync(CancellationToken stop)
@@ -194,9 +245,12 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
     private static extern bool HidD_GetPreparsedData(SafeFileHandle handle, out IntPtr data);
     [DllImport("hid.dll")] [return: MarshalAs(UnmanagedType.U1)]
     private static extern bool HidD_FreePreparsedData(IntPtr data);
-    [DllImport("hid.dll")] [return: MarshalAs(UnmanagedType.U1)]
+    [DllImport("hid.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.U1)]
     private static extern bool HidD_GetFeature(SafeFileHandle handle, [In, Out] byte[] buffer, int length);
     [DllImport("hid.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.U1)]
     private static extern bool HidD_SetFeature(SafeFileHandle handle, byte[] buffer, int length);
     [DllImport("hid.dll")] private static extern uint HidP_GetCaps(IntPtr data, out Caps caps);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll")] private static extern SafeWaitHandle OpenThread(uint access, bool inherit, uint threadId);
+    [DllImport("kernel32.dll")] private static extern bool CancelSynchronousIo(SafeWaitHandle thread);
 }

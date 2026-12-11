@@ -28,19 +28,24 @@ internal sealed class SensorMonitor
 {
     private readonly Stopwatch clock;
     private SensorSnapshot snapshot = SensorSnapshot.Empty;
+    private volatile bool detailedSensors;
+    private volatile bool memorySensors;
     public SensorSnapshot Snapshot => Volatile.Read(ref snapshot);
 
     public SensorMonitor(Stopwatch clock) => this.clock = clock;
+
+    public void SetDemand(bool detailed, bool memory)
+    {
+        memorySensors = memory;
+        detailedSensors = detailed;
+    }
 
     public async Task RunAsync(CancellationToken stop, bool cpuOnly = false)
     {
         var computer = new Computer
         {
             IsCpuEnabled = true,
-            IsGpuEnabled = !cpuOnly,
-            IsMemoryEnabled = !cpuOnly,
-            IsMotherboardEnabled = !cpuOnly,
-            IsStorageEnabled = !cpuOnly
+            IsGpuEnabled = !cpuOnly
         };
         bool opened = false;
         try
@@ -64,6 +69,13 @@ internal sealed class SensorMonitor
                 {
                     try
                     {
+                        if (!cpuOnly)
+                        {
+                            bool detailed = detailedSensors;
+                            computer.IsMemoryEnabled = detailed || memorySensors;
+                            computer.IsMotherboardEnabled = detailed;
+                            computer.IsStorageEnabled = detailed;
+                        }
                         foreach (var hardware in computer.Hardware)
                         {
                             Component? component = hardware.HardwareType switch

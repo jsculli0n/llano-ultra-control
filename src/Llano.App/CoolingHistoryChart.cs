@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Media;
 using Llano.Core;
@@ -12,10 +14,15 @@ public sealed class CoolingHistoryChart : FrameworkElement
     private static readonly Pen CpuLine = Line(Color.FromRgb(255, 176, 106));
     private static readonly Pen GpuLine = Line(Color.FromRgb(132, 169, 255));
     private static readonly TimeSpan Gap = TimeSpan.FromSeconds(24);
-    private CoolingSample[] samples = [];
+    private readonly List<CoolingSample> samples = [];
     private DateTimeOffset end = DateTimeOffset.UtcNow;
     private TimeSpan range = TimeSpan.FromMinutes(5);
     private Point? pointer;
+    private DateTimeOffset? selectedTime;
+    private static readonly DependencyPropertyKey KeyboardReadingKey = DependencyProperty.RegisterReadOnly(
+        nameof(KeyboardReading), typeof(string), typeof(CoolingHistoryChart), new PropertyMetadata(""));
+    public static readonly DependencyProperty KeyboardReadingProperty = KeyboardReadingKey.DependencyProperty;
+    public string KeyboardReading => (string)GetValue(KeyboardReadingProperty);
     private readonly System.Windows.Controls.ToolTip readingTip = new();
     private DrawingGroup? chart;
     private Rect chartBounds;
@@ -25,14 +32,60 @@ public sealed class CoolingHistoryChart : FrameworkElement
 
     public CoolingHistoryChart() => ToolTip = readingTip;
 
-    public void Show(CoolingSample[] points, DateTimeOffset now, TimeSpan window)
+    public void Show(CoolingHistory history, DateTimeOffset now, TimeSpan window)
     {
-        samples = points;
+        history.CopyViewTo(samples, now, window);
         end = now;
         range = window;
         chart = null;
+        if (IsKeyboardFocused) UpdateKeyboardReading();
         UpdateReadingTip();
         InvalidateVisual();
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
+
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnGotKeyboardFocus(e);
+        selectedTime = null;
+        UpdateKeyboardReading();
+        InvalidateVisual();
+    }
+
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnLostKeyboardFocus(e);
+        SetValue(KeyboardReadingKey, "");
+        selectedTime = null;
+        InvalidateVisual();
+    }
+
+    private int SelectedIndex => selectedTime is { } time
+        ? CoolingHistory.NearestIndex(CollectionsMarshal.AsSpan(samples), time) : samples.Count - 1;
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || samples.Count == 0 || Keyboard.Modifiers != ModifierKeys.None) return;
+        switch (e.Key)
+        {
+            case Key.Home: selectedTime = samples[0].At; break;
+            case Key.End: selectedTime = null; break;
+            case Key.Left: selectedTime = samples[Math.Max(0, SelectedIndex - 1)].At; break;
+            case Key.Right: selectedTime = samples[Math.Min(samples.Count - 1, SelectedIndex + 1)].At; break;
+            default: return;
+        }
+        e.Handled = true;
+        UpdateKeyboardReading();
+        InvalidateVisual();
+    }
+
+    private void UpdateKeyboardReading()
+    {
+        int index = SelectedIndex;
+        string text = index >= 0 ? Describe(samples[index]) : "No readings in this time range.";
+        SetValue(KeyboardReadingKey, text);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -52,19 +105,19 @@ public sealed class CoolingHistoryChart : FrameworkElement
 
     private void UpdateReadingTip()
     {
-        if (pointer is not { } cursor || !Plot.Contains(cursor) || samples.Length == 0)
+        if (pointer is not { } cursor || !Plot.Contains(cursor) || samples.Count == 0)
         {
             readingTip.Content = "Hover over the chart to inspect a reading.";
             return;
         }
         var area = Plot;
         var time = end - range + range * ((cursor.X - area.Left) / area.Width);
-        if (CoolingHistory.Nearest(samples, time) is not { } sample || (sample.At - time).Duration() > Gap)
+        if (CoolingHistory.Nearest(CollectionsMarshal.AsSpan(samples), time) is not { } sample || (sample.At - time).Duration() > Gap)
         {
             readingTip.Content = $"{time.LocalDateTime:g} · No data";
             return;
         }
-        readingTip.Content = $"{sample.At.LocalDateTime:G}\nCooler  {Format(sample.Rpm, "RPM")}    CPU  {Format(sample.Cpu, "°C")}    GPU  {Format(sample.Gpu, "°C")}";
+        readingTip.Content = Describe(sample);
     }
 
     protected override void OnRender(DrawingContext drawing)
@@ -82,6 +135,11 @@ public sealed class CoolingHistoryChart : FrameworkElement
             chart.Freeze();
         }
         drawing.DrawDrawing(chart);
+        if (IsKeyboardFocused && samples.Count > 0)
+        {
+            double x = area.Right - area.Width * ((end - samples[SelectedIndex].At) / range);
+            drawing.DrawLine(TelemetryInk.Get<Pen>("ChartLinePen"), new(x, area.Top), new(x, area.Bottom));
+        }
         if (pointer is { } cursor && area.Contains(cursor))
             drawing.DrawLine(grid, new(cursor.X, area.Top), new(cursor.X, area.Bottom));
     }
@@ -145,6 +203,9 @@ public sealed class CoolingHistoryChart : FrameworkElement
             new Typeface("Segoe UI"), 11, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip), at);
 
     private static string Format(float? number, string unit) => number is { } value ? $"{value:0.#} {unit}" : "—";
+
+    private static string Describe(CoolingSample sample) =>
+        $"{sample.At.LocalDateTime:G}   Cooler {Format(sample.Rpm, "RPM")}   CPU {Format(sample.Cpu, "°C")}   GPU {Format(sample.Gpu, "°C")}";
 
     private static Pen Line(Color color)
     {

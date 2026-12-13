@@ -118,11 +118,7 @@ public partial class MainWindow
     private void RememberLighting(Lighting lighting)
     {
         ShowMessage("Lighting applied.");
-        try { Persist(settings with { LastLighting = lighting }); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            ShowMessage($"Lighting applied. Couldn’t save the last look. {error.Message}");
-        }
+        Persist(settings with { LastLighting = lighting });
     }
 
     private void SaveLighting(object sender, RoutedEventArgs e)
@@ -139,28 +135,20 @@ public partial class MainWindow
             ShowMessage("Choose a different name for your preset.");
             return;
         }
-        try
-        {
-            var existing = settings.LightingPresets.Where(preset => !preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            Persist(settings with { LightingPresets = [.. existing, new(name, ReadLighting())] });
-            ReloadLightingPresets(name);
-            ShowMessage($"Saved lighting preset {name}.");
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { ShowMessage(error.Message); }
+        var existing = settings.LightingPresets.Where(preset => !preset.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        Persist(settings with { LightingPresets = [.. existing, new(name, ReadLighting())] });
+        ReloadLightingPresets(name);
+        ShowMessage($"Updated lighting preset {name}.");
     }
 
     private void RemoveLightingPreset(object sender, RoutedEventArgs e)
     {
         if (LightingLooks.SelectedItem is not LightingOption { Saved: true } option) return;
-        try
-        {
-            Persist(settings with { LightingPresets = settings.LightingPresets.Where(preset => preset.Name != option.Name).ToArray() });
-            ReloadLightingPresets();
-            LightingPresetName.Clear();
-            RemoveLightingButton.Visibility = Visibility.Collapsed;
-            ShowMessage($"Removed lighting preset {option.Name}.");
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { ShowMessage(error.Message); }
+        Persist(settings with { LightingPresets = settings.LightingPresets.Where(preset => preset.Name != option.Name).ToArray() });
+        ReloadLightingPresets();
+        LightingPresetName.Clear();
+        RemoveLightingButton.Visibility = Visibility.Collapsed;
+        ShowMessage($"Removed lighting preset {option.Name}.");
     }
 
     private void UpdateLighting()
@@ -175,8 +163,7 @@ public partial class MainWindow
         bool gradient = effect is LightingEffect.ColorGradient or LightingEffect.ColorChase;
         ColorControls.Visibility = VisibilityFor(!gradient);
         LightSpeed.IsEnabled = effect != LightingEffect.SolidColor;
-        LightingPreviewEffects.BeginAnimation(OpacityProperty, null);
-        LightingPreview.BorderBrush = LightingHalo.BorderBrush = null;
+        StopLightingPreview();
         if (!IsVisible || WindowState == WindowState.Minimized || Navigation.SelectedItem != LightingPage || !lit)
         {
             return;
@@ -195,6 +182,20 @@ public partial class MainWindow
         };
         LightingPreview.BorderBrush = LightingHalo.BorderBrush = strip;
         if (effect == LightingEffect.Breathing && animate) Pulse(duration / 2);
+    }
+
+    private void StopLightingPreview()
+    {
+        // The preview and halo share a brush. Stop its repeating clocks before releasing it.
+        if (LightingPreview.BorderBrush is LinearGradientBrush brush)
+        {
+            if (brush.RelativeTransform is TranslateTransform offset && offset.HasAnimatedProperties)
+                offset.BeginAnimation(TranslateTransform.XProperty, null);
+            foreach (var stop in brush.GradientStops)
+                if (stop.HasAnimatedProperties) stop.BeginAnimation(GradientStop.ColorProperty, null);
+        }
+        LightingPreviewEffects.BeginAnimation(OpacityProperty, null);
+        LightingPreview.BorderBrush = LightingHalo.BorderBrush = null;
     }
 
     private static string EffectName(LightingEffect effect) => effect switch

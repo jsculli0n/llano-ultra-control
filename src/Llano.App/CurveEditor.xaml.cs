@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using Llano.Core;
@@ -95,12 +97,22 @@ public partial class CurveEditor : UserControl
         PointsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private sealed class PointRow(CurvePoint point, Action changed)
+    // Rows are replaced on profile switches. Give WPF an explicit change notification source.
+    private sealed class PointRow(CurvePoint point, Action changed) : INotifyPropertyChanged
     {
         private string celsius = point.Celsius.ToString("R", CultureInfo.CurrentCulture);
         private string rpm = point.Rpm.ToString(CultureInfo.CurrentCulture);
 
-        public string Celsius { get => celsius; set { celsius = value; changed(); } }
-        public string Rpm { get => rpm; set { rpm = value; changed(); } }
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public string Celsius { get => celsius; set => SetText(ref celsius, value); }
+        public string Rpm { get => rpm; set => SetText(ref rpm, value); }
+
+        private void SetText(ref string field, string value, [CallerMemberName] string? property = null)
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new(property));
+            changed();
+        }
     }
 }

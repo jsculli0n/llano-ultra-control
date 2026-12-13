@@ -8,5 +8,7 @@
     <Compile Include="..\..\src\Llano.App\HidCooler.cs" Link="HidCooler.cs" />
     <Compile Include="..\..\src\Llano.App\CoolingHistoryFile.cs" Link="CoolingHistoryFile.cs" />
     <Compile Include="..\..\src\Llano.App\PresentMonCsv.cs" Link="PresentMonCsv.cs" />
+    <Compile Include="..\..\src\Llano.App\SettingsWriter.cs" Link="SettingsWriter.cs" />
+    <Compile Include="..\..\src\Llano.App\SensorDemand.cs" Link="SensorDemand.cs" />
   </ItemGroup>
 </Project>

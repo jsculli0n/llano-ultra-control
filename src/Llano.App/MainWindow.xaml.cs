@@ -24,12 +24,17 @@ public partial class MainWindow : Window
     private readonly CoolerDiscovery coolerDiscovery = new();
     private readonly object usbWriteGate = new();
     private readonly bool runningAsAdministrator = StartupRegistration.IsElevated;
-    private readonly SettingsStore store;
+    private readonly SettingsWriter settingsWriter;
+    private Task<Exception?> pendingSettingsSave = Task.FromResult<Exception?>(null);
     private readonly SensorMonitor monitor;
+    private readonly Task monitorWorker;
+    private Task startupSave = Task.CompletedTask;
+    private Task? shutdownWorkers;
     private readonly DispatcherTimer timer;
     private readonly Forms.NotifyIcon tray;
     private readonly Forms.ToolStripMenuItem pauseMenu;
     private readonly Forms.ToolStripMenuItem resumeMenu;
+    private readonly Forms.ToolStripMenuItem overlayMenu;
     private AppSettings settings;
     private FanProfile? runningProfile;
     private CoolingMode? activeCoolingMode;
@@ -54,6 +59,7 @@ public partial class MainWindow : Window
     private bool usbOperationStalled;
     private TimeSpan scanStarted;
     private TimeSpan nextUsbPoll;
+    private bool exitRequested;
     private bool closing;
     private TimeSpan sensorValidAfter = TimeSpan.MinValue;
     private string[] sensorKeys = [];
@@ -61,7 +67,7 @@ public partial class MainWindow : Window
 
     internal MainWindow(bool trayLaunch, bool demo, SettingsStore store, AppSettings settings, string? startupNotice)
     {
-        this.store = store;
+        settingsWriter = new(store.Save);
         this.settings = settings;
         InitializeComponent();
         AppPalette.Apply(settings.Theme);
@@ -75,6 +81,8 @@ public partial class MainWindow : Window
         resumeMenu = new("Resume fan control", null, (_, _) => ResumeControl());
         menu.Items.Add(pauseMenu);
         menu.Items.Add(resumeMenu);
+        overlayMenu = new("Show desktop stats", null, (_, _) => ToggleOverlayFromTray());
+        menu.Items.Add(overlayMenu);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Exit());
         tray = new()
@@ -87,6 +95,24 @@ public partial class MainWindow : Window
         };
         Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(tray.Icon.Handle,
             Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+        SourceInitialized += (_, _) =>
+        {
+            var area = Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
+            var dpi = VisualTreeHelper.GetDpi(this);
+            MinWidth = Math.Min(MinWidth, area.Width / dpi.DpiScaleX);
+            MinHeight = Math.Min(MinHeight, area.Height / dpi.DpiScaleY);
+            Width = Math.Min(Width, area.Width / dpi.DpiScaleX);
+            Height = Math.Min(Height, area.Height / dpi.DpiScaleY);
+        };
+        SizeChanged += (_, e) =>
+        {
+            const double compactWidth = 840;
+            bool compact = e.NewSize.Width < compactWidth;
+            if ((e.PreviousSize.Width < compactWidth) == compact && e.PreviousSize.Width > 0) return;
+            ArrangeCards(SpeedCard, TemperatureCard, compact);
+            ArrangeCards(LightingEditor, LightingPreviewCard, compact);
+            ArrangeCards(CurveEditorCard, ProfileSettingsCard, compact);
+        };
         tray.DoubleClick += (_, _) => ShowDashboard();
         IsVisibleChanged += (_, _) => UpdateVisiblePage();
         StateChanged += (_, _) =>
@@ -100,7 +126,7 @@ public partial class MainWindow : Window
 
         initialized = true;
         LoadHistory();
-        InitializeTelemetryHelper();
+        telemetry = new(clock);
         InitializePreferences();
         ComponentFilter.SelectedIndex = 0;
         ReloadProfiles();
@@ -109,15 +135,14 @@ public partial class MainWindow : Window
         if (demo) DemoToggle.IsChecked = true;
         else ChangeSimulation(this, null!);
         message = startupNotice;
-        LoadStartupState();
+        _ = InitializeStartupOptionsAsync(trayLaunch);
         PowerOffAtShutdown.IsChecked = settings.PowerOffAtShutdown;
         if (trayLaunch && settings.PowerOffAtShutdown && !simulate)
             signInPower = new(clock.Elapsed);
         ChangeFanMode(this, null!);
         if (trayLaunch && settings.ResumeAtSignIn && !simulate)
         {
-            var saved = settings.LastCoolingMode.HasValue ? CoolingProfile() :
-                settings.Profiles.First(p => p.Name == settings.SelectedProfile);
+            var saved = settings.GetSignInProfile();
             if (saved.Validate(CoolerLimits, requireSensors: true) is { } validation) message ??= validation;
             else
             {
@@ -127,13 +152,14 @@ public partial class MainWindow : Window
                 controller.Start(saved, waitForStableTemperatures: true);
             }
         }
-        _ = Task.Run(() => monitor.RunAsync(lifetime.Token));
+        monitorWorker = Task.Run(() => monitor.RunAsync(lifetime.Token));
         timer.Start();
         Refresh();
     }
 
     private void Refresh()
     {
+        if (closing) return;
         UpdateSensorDemand();
         var live = monitor.Snapshot;
         TimeSpan now = clock.Elapsed;
@@ -156,9 +182,9 @@ public partial class MainWindow : Window
         bool usingHelperReadings = UpdateTelemetry(live, now);
         var cpu = PreferredTemperature(Component.Cpu);
         var gpu = PreferredTemperature(Component.Gpu);
-        hasUsableCpuTemperature = cpu is { Value: double cpuTemperature } &&
-            new Temperature(cpuTemperature, cpu.SampledAt).IsFresh(now);
-        if (DashboardVisible)
+        hasUsableCpuTemperature = cpu is not null; // PreferredTemperature already checks age and range.
+        var page = DashboardVisible ? Navigation.SelectedItem : null;
+        if (page == OverviewPage)
         {
             if (simulate)
             {
@@ -171,11 +197,17 @@ public partial class MainWindow : Window
             GpuSource.Text = gpu?.Hardware ?? "";
             CpuTile.ToolTip = cpu?.Caption;
             GpuTile.ToolTip = gpu?.Caption;
+        }
+        else if (page == SensorsPage)
+        {
             UpdateSensorSummaries(cpu, gpu, live != SensorSnapshot.Empty);
+            UpdateReadingsGrid();
+        }
+        else if (page == FanPage) UpdateSensorSelectors();
+        else if (page == SettingsPage)
+        {
             SensorSource.Text = simulate ? "Simulated CPU and GPU inputs" :
                 usingHelperReadings ? "CPU readings available through the telemetry helper." : live.Status;
-            if (Navigation.SelectedItem == FanPage) UpdateSensorSelectors();
-            if (Navigation.SelectedItem == SensorsPage) UpdateReadingsGrid();
         }
 
         if (scanning && !usbOperationStalled && now - scanStarted >= TimeSpan.FromSeconds(5))
@@ -214,6 +246,16 @@ public partial class MainWindow : Window
 
     private bool DashboardVisible => IsVisible && WindowState != WindowState.Minimized;
 
+    private static void ArrangeCards(FrameworkElement first, FrameworkElement second, bool stacked)
+    {
+        // Reflow the same controls at the breakpoint so drafts, selection and keyboard focus survive resizing.
+        Grid.SetColumnSpan(first, stacked ? 3 : 1);
+        Grid.SetColumn(second, stacked ? 0 : 2);
+        Grid.SetColumnSpan(second, stacked ? 3 : 1);
+        Grid.SetRow(second, Grid.GetRow(first) + (stacked ? 1 : 0));
+        second.Margin = stacked ? new Thickness(0, 12, 0, 0) : default;
+    }
+
     private void UpdateSensorDemand()
     {
         bool detailed = DashboardVisible && (Navigation.SelectedItem == SensorsPage || Navigation.SelectedItem == FanPage) ||
@@ -222,12 +264,13 @@ public partial class MainWindow : Window
                 !id.StartsWith("lhm:/gpu", StringComparison.Ordinal) &&
                 !id.StartsWith("hwinfo:", StringComparison.Ordinal) && id is not (DemoCpuId or DemoGpuId));
         var overlay = settings.StatsOverlay;
-        monitor.SetDemand(!simulate && detailed, !simulate && overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.MemoryUsage));
+        monitor.SetDemand(detailed, DashboardVisible && Navigation.SelectedItem == SensorsPage,
+            overlay.Enabled ? overlay.Metrics : StatsMetrics.None, enabled: !simulate);
     }
 
     private void UpdateFanDashboard(FanDecision decision)
     {
-        UpdateCoolingDashboard(decision);
+        if (Navigation.SelectedItem == OverviewPage) UpdateCoolingDashboard(decision);
         bool automatic = runningProfile?.Mode == FanMode.Automatic;
         string rpm = decision.TargetRpm is { } target ? $"{target:N0} RPM" : "—";
         string action = driveHardware ? "" : " preview";
@@ -246,20 +289,27 @@ public partial class MainWindow : Window
         };
         FanStatus.Foreground = (Brush)FindResource(decision.State == FanState.SensorFallback ? "Warning" : "Muted");
         UpdateControlAvailability();
-        Footer.Text = message ?? "";
+        if (Footer.Text != (message ?? "")) Footer.Text = message ?? "";
     }
 
     private void UpdateControlAvailability()
     {
         bool available = coolerStatus is { Powered: true };
         ConnectionMode.Text = simulate ? "Simulation" : available ? "Connected · On" :
-            coolerStatus is { Powered: false } ? "Connected · Off" : cooler is not null ? "USB response pending" : "USB disconnected";
-        UpdateCoolingActions();
+            coolerStatus is { Powered: false } ? "Connected · Off" : cooler is { Identity.Verified: false }
+                ? "Control unavailable" : cooler is not null ? "USB response pending" : "USB disconnected";
         PauseButton.Visibility = VisibilityFor(controller.Enabled);
+        // Tab changes call Refresh immediately. Only the header and footer are shared by every tab.
+        var page = Navigation.SelectedItem;
+        if (page == OverviewPage || page == FanPage) UpdateCoolingActions();
+        if (page == OverviewPage || page == SettingsPage) UpdateRecoveryHelp();
+        if (page == SettingsPage)
+        {
+            CaptureButton.IsEnabled = capture is not null || cooler?.Identity.Verified == true;
+            UpdatePowerControls();
+        }
+        if (page != LightingPage) return;
         UpdateLightingActions();
-        CaptureButton.IsEnabled = capture is not null || cooler?.Identity.Input > 0;
-        UpdatePowerControls();
-        UpdateRecoveryHelp();
         LightingDeviceStatus.Text = simulate ? "Simulation is active." : coolerStatus switch
         {
             { Powered: true, LightingEnabled: true } status => $"Cooler brightness {status.BrightnessPercent:N0}%",
@@ -313,6 +363,7 @@ public partial class MainWindow : Window
         activeCoolingMode = null;
         if (wasSimulating != simulate)
         {
+            if (!simulate) sensorValidAfter = clock.Elapsed;
             demoHistory = new();
             ShowHistory(DateTimeOffset.UtcNow);
         }
@@ -331,38 +382,88 @@ public partial class MainWindow : Window
         else Refresh();
     }
 
-    private void LoadStartupState()
+    private async Task InitializeStartupOptionsAsync(bool trayLaunch)
     {
-        bool installed = StartupRegistration.IsInstalled;
-        StartupMode.IsEnabled = ResumeAtSignIn.IsEnabled = StartupApply.IsEnabled = installed;
         ResumeAtSignIn.IsChecked = settings.ResumeAtSignIn;
+        UpdateSignInLabel();
+        SetSchedulerBusy(true);
+        if (!StartupRegistration.IsInstalled)
+        {
+            StartupMode.SelectedIndex = 0;
+            StartupStatus.Text = "Sign-in options are available with the MSI installation.";
+            SetSchedulerBusy(false);
+            return;
+        }
+
+        StartupStatus.Text = "Checking Windows startup settings…";
         try
         {
-            var startup = installed ? StartupRegistration.GetStartup() : default;
+            // Scheduler RPC can stall. Migration must finish before either task is queried.
+            bool enabled = await Task.Run(() =>
+            {
+                if (trayLaunch && runningAsAdministrator) StartupRegistration.TryMigrateElevatedStartup();
+                return StartupRegistration.TelemetryEnabled();
+            });
+            if (!closing) helperEnabled = enabled;
+        }
+        catch (Exception error) { Debug.WriteLine(error); }
+        if (closing) return;
+        try { await ReadStartupStateAsync(); }
+        finally { if (!closing) SetSchedulerBusy(false); }
+    }
+
+    private async Task ReadStartupStateAsync()
+    {
+        try
+        {
+            var startup = await Task.Run(StartupRegistration.GetStartup);
+            if (closing) return;
             StartupMode.SelectedIndex = startup.Enabled ? 1 : 0;
-            StartupStatus.Text = !installed ? "Sign-in options are available with the MSI installation." :
-                startup.Elevated ? "Your previous sign-in task will switch to standard access at your next sign-in or when you enable sensor access." : "";
+            StartupStatus.Text = startup.Elevated ? "Your previous sign-in task will switch to standard access at your next sign-in or when you enable sensor access." : "";
         }
         catch (Exception error)
         {
             Debug.WriteLine(error);
+            if (closing) return;
+            StartupMode.SelectedIndex = -1;
             StartupStatus.Text = "Windows Task Scheduler is unavailable. Try again after it reconnects.";
         }
     }
 
+    private void UpdateSignInLabel()
+    {
+        var profile = settings.GetSignInProfile();
+        string choice = profile.Mode == FanMode.Fixed
+            ? $"{profile.Name} ({CoolerLimits.Quantize(profile.FixedRpm, profile.MinimumRpm, profile.MaximumRpm):N0} RPM)"
+            : profile.Name;
+        ResumeAtSignIn.Content = $"Resume {choice} at sign-in";
+    }
+
     private void SaveStartup(object sender, RoutedEventArgs e)
     {
+        if (schedulerBusy) return;
+        if (StartupMode.SelectedIndex < 0)
+        {
+            StartupStatus.Text = "Choose a Windows startup option before applying.";
+            StartupMode.Focus();
+            return;
+        }
+        startupSave = SaveStartupAsync(StartupMode.SelectedIndex == 1, ResumeAtSignIn.IsChecked == true);
+    }
+
+    private async Task SaveStartupAsync(bool enabled, bool resume)
+    {
+        SetSchedulerBusy(true);
+        StartupStatus.Text = "Saving Windows startup settings…";
         try
         {
-            StartupRegistration.SetAtSignIn(StartupMode.SelectedIndex == 1);
-            Persist(settings with
-            {
-                ResumeAtSignIn = ResumeAtSignIn.IsChecked == true,
-                SelectedProfile = ProfilesList.SelectedItem as string ?? settings.SelectedProfile
-            });
-            StartupStatus.Text = "Startup settings saved.";
+            await Task.Run(() => StartupRegistration.SetAtSignIn(enabled));
+            if (Dispatcher.HasShutdownStarted) return;
+            Persist(settings with { ResumeAtSignIn = resume });
+            StartupStatus.Text = "Windows startup updated.";
         }
-        catch (Exception error) { StartupStatus.Text = error.Message; }
+        catch (Exception error) { if (!closing) StartupStatus.Text = error.Message; }
+        finally { if (!closing) SetSchedulerBusy(false); }
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -374,7 +475,7 @@ public partial class MainWindow : Window
             controlledDevice = null;
             sensorValidAfter = clock.Elapsed;
             controller.InvalidateConnection();
-            windowsCpuClock.Stop();
+            _ = windowsCpuClock.StopAsync();
             Refresh();
         });
     }
@@ -382,6 +483,7 @@ public partial class MainWindow : Window
     private void ShowMessage(string text) => Footer.Text = message = text;
     internal void ShowDashboard()
     {
+        if (closing) return;
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
@@ -391,22 +493,71 @@ public partial class MainWindow : Window
     {
         if (closing) return;
         e.Cancel = true;
+        if (exitRequested) return;
         if (settings.CloseToTray) Hide();
         else _ = Dispatcher.BeginInvoke(Exit);
     }
 
     private void ExitClick(object sender, RoutedEventArgs e) => Exit();
-    private void Exit()
+    private async void Exit()
     {
-        closing = true;
-        Application.Current.Shutdown();
+        if (closing || exitRequested) return;
+        exitRequested = true;
+        // Keep cooling active while the user can still return to the dashboard and retry.
+        IsEnabled = false;
+        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try
+        {
+            // Applying a Windows startup change can enqueue one more settings snapshot.
+            await startupSave.WaitAsync(budget.Token);
+            Task<Exception?> save;
+            Exception? failure;
+            do
+            {
+                save = pendingSettingsSave;
+                failure = await save.WaitAsync(budget.Token);
+            } while (save != pendingSettingsSave);
+            if (failure is not null && !ConfirmDiscardSettings("The latest settings couldn’t be saved.")) return;
+        }
+        catch (OperationCanceledException)
+        {
+            if (!ConfirmDiscardSettings("Settings are still being saved.")) return;
+        }
+        if (closing) return;
+        var workers = BeginShutdown();
+        Hide();
+        statsOverlay?.Hide();
+        try { await workers.WaitAsync(TimeSpan.FromSeconds(2)); }
+        catch (Exception error) { Debug.WriteLine($"Shutdown cleanup: {error.Message}"); }
+        finally { Application.Current.Shutdown(); }
+    }
+
+    private bool ConfirmDiscardSettings(string reason)
+    {
+        if (MessageBox.Show(reason + "\n\nExit anyway? Recent changes may be lost.", "Llano Ultra Control",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes) return true;
+        exitRequested = false;
+        IsEnabled = true;
+        ShowDashboard();
+        return false;
     }
 
     private void ApplicationExiting(object sender, ExitEventArgs e)
     {
+        Application.Current.Exit -= ApplicationExiting;
+        // Windows can end the session directly. Only that synchronous callback needs a bounded wait.
+        if (shutdownWorkers is not null) return;
+        // Only join work that can complete without another dispatcher callback.
+        try { Task.WhenAll(BeginShutdown(), pendingSettingsSave).Wait(TimeSpan.FromSeconds(2)); }
+        catch (AggregateException error) { Debug.WriteLine(error); }
+    }
+
+    private Task BeginShutdown()
+    {
         closing = true;
         Interlocked.Increment(ref controlGeneration);
         timer.Stop();
+        StopLightingPreview();
         lifetime.Cancel();
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         Application.Current.SessionEnding -= WindowsSessionEnding;
@@ -415,8 +566,8 @@ public partial class MainWindow : Window
         tray.Icon?.Dispose();
         tray.Dispose();
         telemetry.Request(TelemetryRequest.None);
-        fpsCapture.StopForExit();
-        windowsCpuClock.Stop();
-        SaveHistoryOnExit();
+        // SensorMonitor closes driver handles in its finally block. Let the independent cleanups run together.
+        return shutdownWorkers = Task.WhenAll(monitorWorker, windowsCpuClock.StopAsync(),
+            fpsCapture.StopAsync(), SaveHistoryOnExitAsync());
     }
 }

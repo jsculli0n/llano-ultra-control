@@ -30,12 +30,36 @@ var curve = new[] { new CurvePoint(40, 800), new CurvePoint(80, 2400) };
 var profile = new FanProfile { SharedSensors = ["cpu", "gpu"], SharedCurve = curve, MaximumRpm = 2330 };
 var controller = new FanController(limits);
 
-var unverifiedHid = new HidCooler(new(0x1602, 0xFF00, 1, 65, 65, 9), "");
+var verifiedLayout = new HidIdentity(0x374A, 0xB101, 0x1601, 0xFF00, 1, 65, 65, 9);
+Equal(true, verifiedLayout.Verified, "verified control layout");
+var otherId = verifiedLayout with { Vendor = 0xAAAA, Product = 0xBBBB };
+var otherUsage = verifiedLayout with { UsagePage = 0xFF01 };
+var unverifiedHid = new HidCooler(verifiedLayout with { Revision = 0x1602 }, "");
+foreach (var identity in new[] { otherId, otherUsage, verifiedLayout with { Product = 0xB102 },
+    verifiedLayout with { Feature = 10 }, verifiedLayout with { Usage = 2 }, unverifiedHid.Identity })
+{
+    Equal(false, identity.Verified, "reject unverified ID, revision, usage or report size");
+    var candidate = new HidCooler(identity, "never-open");
+    Equal<V12UltraStatus?>(null, candidate.SetPower(new(800, 1, 1), false, () => true), "no power on unknown layout");
+    Throws<IOException>(() => candidate.Apply(new(800, 1, 1), 800, null, () => true), "no speed writes on unknown layout");
+    Equal(true, (await candidate.CaptureAsync(default)).Contains("unverified"), "no unknown input capture");
+}
+var baseline = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "existing" };
+var comparison = HidCooler.DescribeAdded(baseline, ["EXISTING", "private-path", "changed", "unavailable", "known"],
+    path => path switch
+    {
+        "private-path" => otherId, "changed" => otherUsage, "unavailable" => null, "known" => verifiedLayout,
+        _ => throw new Exception("Existing interfaces must not be inspected")
+    });
+Equal(true, comparison.Contains("AAAA:BBBB") && comparison.Contains("FF01/0001") &&
+    comparison.Contains("Verified V12 Ultra") && comparison.Contains("could not read"), "describe all new collections");
+Equal(false, comparison.Contains("private-path"), "omit device paths from USB report");
+Equal(true, HidCooler.DescribeAdded(baseline, ["existing"], _ => null).Contains("No new"), "explain unchanged USB list");
 Equal<V12UltraStatus?>(null, unverifiedHid.ReadStatus(out string? unverifiedFailure), "skip status on an unverified HID revision");
 Equal(true, unverifiedFailure?.Contains("skipped", StringComparison.Ordinal) == true, "explain why the status read was skipped");
 if (OperatingSystem.IsWindows())
 {
-    var missingHid = new HidCooler(new(0x1601, 0xFF00, 1, 65, 65, 9), "");
+    var missingHid = new HidCooler(verifiedLayout, "");
     Equal<V12UltraStatus?>(null, missingHid.ReadStatus(out string? openFailure), "handle an invalid HID path");
     Equal(true, openFailure?.Contains("Windows error", StringComparison.Ordinal) == true, "include the Windows HID open error");
 }
@@ -156,6 +180,13 @@ Equal(400, controller.Update(At(0), Readings(0, 49, 45, automatic: true), true, 
 Equal(300, controller.Update(At(15), Readings(15, 49, 45, automatic: true), true).TargetRpm, "quiet reaches 300 after cooldown");
 controller.Start(CoolingPresets.Create(CoolingMode.Boost, 0));
 Equal(1000, controller.Update(At(0), Readings(0, 50, 45, automatic: true), true).NewCommand, "boost runs faster under the same temperatures");
+controller.Start(CoolingPresets.Create(CoolingMode.Boost, 0));
+Equal(700, controller.Update(At(0), Readings(0, 50, null, automatic: true), true, currentRpm: 700).TargetRpm,
+    "boost starts at the observed speed");
+Equal(900, controller.Update(At(2), Readings(2, 50, null, automatic: true), true).TargetRpm,
+    "boost approaches its minimum at the normal ramp rate");
+Equal(1000, controller.Update(At(4), Readings(4, 50, null, automatic: true), true).TargetRpm,
+    "boost finishes the last step to its minimum");
 
 controller.Start(balanced, waitForStableTemperatures: true);
 Equal(FanState.StabilizingSensors, controller.Update(At(0), Readings(0, 103, 93, automatic: true), true).State,
@@ -199,8 +230,40 @@ Equal(false, startupPower.TryAttempt(At(9), false), "sign-in limits USB power re
 startupPower = new(At(0));
 Equal(false, startupPower.TryAttempt(At(45), false), "late connection after sign-in does not turn on the cooler unexpectedly");
 
+var background = new SensorDemand(false, false, StatsMetrics.None);
+Equal(false, background.NeedsMemory, "idle monitoring skips memory");
+Equal(true, background.Includes(Component.Cpu, "°C"), "keep CPU temperature while hidden");
+Equal(false, background.Includes(Component.Gpu, "MHz"), "skip unused clocks");
+var extended = background with { ExtendedHardware = true };
+Equal(true, extended.Includes(Component.Storage, "°C"), "custom storage curve keeps temperature");
+Equal(false, extended.Includes(Component.Storage, "B/s"), "custom curve skips throughput");
+var stats = background with { Overlay = StatsMetrics.GpuClock | StatsMetrics.MemoryUsage | StatsMetrics.CpuUsage };
+Equal(true, stats.NeedsMemory, "memory overlay enables memory");
+Equal(true, stats.Includes(Component.Gpu, "%"), "GPU clock can use load to identify the GPU");
+Equal(true, stats.Includes(Component.Gpu, "MHz"), "GPU clock included");
+Equal(true, stats.Includes(Component.Cpu, "%"), "CPU usage included");
+Equal(false, stats.Includes(Component.Cpu, "MHz"), "unrequested CPU clock excluded");
+Equal(true, (extended with { AllFields = true }).Includes(Component.Storage, "B/s"), "full sensor page");
+
 var history = new CoolingHistory();
 var historyStart = DateTimeOffset.UnixEpoch;
+var fullDay = new CoolingHistory();
+var dayEnd = historyStart.AddDays(1);
+for (int second = 0; second <= 86400; second++)
+    fullDay.Record(new(historyStart.AddSeconds(second), 900, 50, 45), out _);
+var chartBuffer = new List<CoolingSample>();
+fullDay.CopyViewTo(chartBuffer, dayEnd, CoolingHistory.Retention);
+Equal(8911, chartBuffer.Count, "24 hours merges archive and detail without overlap");
+long beforeViews = GC.GetAllocatedBytesForCurrentThread();
+for (int pass = 0; pass < 100; pass++)
+    fullDay.CopyViewTo(chartBuffer, dayEnd, CoolingHistory.Retention);
+long allocated = GC.GetAllocatedBytesForCurrentThread() - beforeViews;
+Console.WriteLine($"100 warmed 24-hour history copies allocated {allocated:N0} bytes.");
+Equal(true, allocated < 4096, "history redraws reuse the chart buffer");
+fullDay.CopyViewTo(chartBuffer, dayEnd, At(60));
+Equal(61, chartBuffer.Count, "shorter view replaces the previous day");
+fullDay.CopyViewTo(chartBuffer, dayEnd.AddMinutes(2), At(60));
+Equal(0, chartBuffer.Count, "empty view clears previous samples");
 for (int second = 0; second <= 600; second++)
     history.Record(new(historyStart.AddSeconds(second), 800, 51, 42), out _);
 Equal(61, history.View(historyStart.AddMinutes(10), TimeSpan.FromMinutes(1)).Length, "short history keeps per-second readings");
@@ -214,6 +277,11 @@ restoredHistory.Load(history.Archive(), historyStart.AddMinutes(10));
 Equal(61, restoredHistory.Archive().Length, "loading replaces the prior archive");
 Equal(historyStart.AddMinutes(10), restoredHistory.View(historyStart.AddMinutes(10), At(60))[^1].At,
     "the most recent persisted point is included in the view");
+restoredHistory.Record(new(historyStart.AddSeconds(525), 900, 54, 40), out bool restoredArchiveChanged);
+Equal(true, restoredArchiveChanged, "a clock correction before the first live sample marks restored history dirty");
+Equal(historyStart.AddSeconds(520), restoredHistory.Archive()[^1].At, "discard future restored samples");
+restoredHistory.Record(new(historyStart.AddSeconds(530), 900, 54, 40), out _);
+Equal(900, restoredHistory.Archive()[^1].Rpm, "archive new readings on the corrected timeline");
 Equal(null, CoolingHistory.Nearest([], historyStart), "no nearest point in an empty history");
 var archive = history.Archive();
 Equal(archive[0], CoolingHistory.Nearest(archive, historyStart.AddSeconds(-5)), "nearest sample before history");
@@ -251,9 +319,12 @@ try
     var store = new SettingsStore(testSettings, limits);
     Equal("Balanced", store.Load().SelectedProfile, "default settings");
     Equal(false, store.Load().PowerOffAtShutdown, "cooler shutdown behavior is opt-in");
+    File.WriteAllText(testSettings, """{"PowerOffAtShutdown":false,"PowerOffAtShutdown":true}""");
+    Throws<System.Text.Json.JsonException>(() => store.Load(), "reject conflicting duplicate settings");
     File.WriteAllText(testSettings, """{"Version":1,"Profiles":[{"Name":"Legacy"}],"SelectedProfile":"Legacy","ManualRpm":1400,"RequestAdministratorOnLaunch":true}""");
     var legacy = store.Load();
     Equal("Legacy", legacy.SelectedProfile, "preserve the saved legacy profile");
+    Equal("Legacy", legacy.GetSignInProfile().Name, "older settings resume the selected saved profile");
     Equal(1400, legacy.ManualRpm, "preserve legacy cooling preferences");
     Equal(AppTheme.EmberRed, legacy.Theme, "legacy settings use the default theme");
     Equal(true, legacy.CloseToTray, "legacy settings preserve close-to-tray");
@@ -273,11 +344,21 @@ try
     Equal("cpu", loaded.Profiles[0].CpuSensor, "persist sensor identifier");
     Equal(lighting, loaded.Profiles[0].Lighting, "persist lighting");
     Equal(true, loaded.ResumeAtSignIn, "persist sign-in selection");
+    var appliedDraft = separate with { Name = "Applied draft", MaximumRpm = 2100, CpuCurve = [new(30, 800), new(65, 2100)] };
+    store.Save(loaded with { LastCustomProfile = appliedDraft });
+    var resumed = store.Load().GetSignInProfile();
+    Equal(appliedDraft.Name, resumed.Name, "resume a draft independently of the selected saved profile");
+    Equal(2100, resumed.MaximumRpm, "resume the applied custom limits");
+    Equal(true, appliedDraft.CpuCurve.SequenceEqual(resumed.CpuCurve), "resume the applied curve points");
+    Equal(appliedDraft.GpuSensor, resumed.GpuSensor, "resume the applied sensor selection");
+    Throws<InvalidDataException>(() => store.Save(loaded with { LastCustomProfile = appliedDraft with { GpuSensor = null } }),
+        "reject a resume snapshot missing a required sensor");
     var newLight = new Lighting(true, LightingEffect.ColorChase, V12UltraStatus.Palette[0], 40, 3);
     store.Save(loaded with { LastCoolingMode = CoolingMode.Manual, ManualRpm = 1400, LastLighting = newLight, PowerOffAtShutdown = true,
         LightingPresets = [new("Evening", newLight)] });
     var updated = store.Load();
     Equal(CoolingMode.Manual, updated.LastCoolingMode, "persist last cooling mode");
+    Equal(1400, updated.GetSignInProfile().FixedRpm, "resume the applied manual RPM");
     Equal(1400, updated.ManualRpm, "persist selected manual speed");
     Equal(true, updated.PowerOffAtShutdown, "persist cooler shutdown preference");
     Equal(newLight, updated.LastLighting, "persist last lighting look");
@@ -294,6 +375,7 @@ try
     Equal(1, Directory.GetFiles(settingsCheckDirectory, "settings-recovery-*.json").Length,
         "a normal save does not create another recovery copy");
     Equal(1800, store.Load().ManualRpm, "settings work after recovery");
+    await CheckSettingsWriter(store);
     using (var oversized = File.Open(testSettings, FileMode.Create)) oversized.SetLength(4 * 1024 * 1024 + 1);
     Throws<IOException>(() => store.Load(), "bound the settings file size before deserialising");
     store.Save(new());
@@ -348,6 +430,52 @@ finally
 
 Console.WriteLine("All fan-control, USB protocol, settings, history and FPS parsing checks passed.");
 return 0;
+
+static async Task CheckSettingsWriter(SettingsStore store)
+{
+    var timeout = TimeSpan.FromSeconds(5);
+    var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    using var release = new ManualResetEventSlim();
+    int writes = 0;
+    var writer = new SettingsWriter(snapshot =>
+    {
+        if (Interlocked.Increment(ref writes) == 1)
+        {
+            started.SetResult();
+            if (!release.Wait(timeout)) throw new TimeoutException("Settings writer stalled.");
+            throw new IOException("The first write failed.");
+        }
+        store.Save(snapshot);
+    });
+
+    // Block the first save so this check does not depend on disk speed or thread scheduling.
+    var settings = new AppSettings { Theme = AppTheme.IceBlue, CloseToTray = false };
+    var batch = writer.Enqueue(settings);
+    try
+    {
+        await started.Task.WaitAsync(timeout);
+        for (int i = 0; i < 100; i++)
+        {
+            settings = settings with { ManualRpm = 1000 + i % 10 * 100 };
+            Equal(batch, writer.Enqueue(settings), "rapid changes share one completion");
+        }
+        Equal(1, Volatile.Read(ref writes), "only one settings write in progress");
+        Equal(false, batch.IsCompleted, "pending edits keep the batch open");
+    }
+    finally { release.Set(); }
+    Equal<Exception?>(null, await batch.WaitAsync(timeout), "latest snapshot recovers the failed write");
+    Equal(2, writes, "a burst needs only one follow-up write");
+    var restored = store.Load();
+    Equal(settings.ManualRpm, restored.ManualRpm, "latest edit wins");
+    Equal(settings.Theme, restored.Theme, "preserve earlier theme edit");
+    Equal(settings.CloseToTray, restored.CloseToTray, "preserve earlier tray edit");
+
+    var failure = await writer.Enqueue(settings with { ManualRpm = -1 }).WaitAsync(timeout);
+    Equal(true, failure is InvalidDataException, "report failure of the latest snapshot");
+    Equal(settings.ManualRpm, store.Load().ManualRpm, "failed save preserves last good file");
+    Equal<Exception?>(null, await writer.Enqueue(new()).WaitAsync(timeout), "restart after a failed batch");
+    Equal(1200, store.Load().ManualRpm, "retry commits to disk");
+}
 
 static void Equal<T>(T expected, T actual, string name)
 {

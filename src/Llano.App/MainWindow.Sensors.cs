@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Llano.Core;
 
 namespace Llano.App;
@@ -30,7 +31,22 @@ public partial class MainWindow
     }
 
     internal void ShowSensors() => Navigation.SelectedItem = SensorsPage;
-    private void OpenSensors(object sender, System.Windows.RoutedEventArgs e) => ShowSensors();
+
+    private void SensorSearchShortcut(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            SensorSearch.Focus();
+            SensorSearch.SelectAll();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None &&
+            SensorSearch.IsKeyboardFocused && SensorSearch.Text.Length > 0)
+        {
+            SensorSearch.Clear();
+            e.Handled = true;
+        }
+    }
 
     private void UpdateSensorSummaries(SensorReading? cpu, SensorReading? gpu, bool scanCompleted)
     {
@@ -74,15 +90,24 @@ public partial class MainWindow
     private bool TemperatureIsFresh(SensorReading reading) =>
         reading.Value is >= -40 and <= 150 && IsFresh(reading);
 
-    private SensorReading? PreferredTemperature(Component component) =>
-        temperatureSensors.Where(r => r.Component == component && TemperatureIsFresh(r))
-            .Select(reading => (Reading: reading, Rank: TemperatureRank(reading)))
-            .Where(candidate => candidate.Rank < int.MaxValue)
-            .OrderBy(candidate => component == Component.Gpu ? GraphicsPriority(candidate.Reading) : 0)
-            .ThenBy(candidate => candidate.Rank)
-            .ThenByDescending(candidate => candidate.Reading.Id.StartsWith("lhm:", StringComparison.Ordinal))
-            .ThenByDescending(candidate => candidate.Reading.Value)
-            .Select(candidate => candidate.Reading).FirstOrDefault();
+    private SensorReading? PreferredTemperature(Component component)
+    {
+        SensorReading? best = null;
+        (int Device, int Sensor, int Provider, double NegativeTemperature) bestRank = default;
+        foreach (var reading in temperatureSensors)
+        {
+            if (reading.Component != component || !TemperatureIsFresh(reading)) continue;
+            int sensor = TemperatureRank(reading);
+            if (sensor == int.MaxValue) continue;
+            // Find one winner per tick. Equal ranks retain device enumeration order.
+            var rank = (component == Component.Gpu ? GraphicsPriority(reading) : 0, sensor,
+                reading.Id.StartsWith("lhm:", StringComparison.Ordinal) ? 0 : 1, -reading.Value!.Value);
+            if (best is not null && rank.CompareTo(bestRank) >= 0) continue;
+            best = reading;
+            bestRank = rank;
+        }
+        return best;
+    }
 
     private static int TemperatureRank(SensorReading reading)
     {

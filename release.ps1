@@ -26,19 +26,6 @@ try {
     & .\build.cmd --portable
     if ($LASTEXITCODE -ne 0) { throw 'Portable build failed.' }
 
-    $manifest = Get-Content -LiteralPath (Join-Path $payload 'LlanoUltraControl.deps.json') -Raw | ConvertFrom-Json
-    foreach ($entry in $manifest.libraries.PSObject.Properties.Name) {
-        if ($entry -match '^runtimepack\.(Microsoft\.(?:NETCore|WindowsDesktop)\.App\.Runtime\.win-x64)/(.+)$') {
-            $pack = Join-Path $env:NUGET_PACKAGES (Join-Path $Matches[1].ToLowerInvariant() $Matches[2])
-            $label = if ($Matches[1].Contains('WindowsDesktop')) { 'WindowsDesktop' } else { 'NETRuntime' }
-            $notices = Get-ChildItem -LiteralPath $pack -File | Where-Object Name -Match '^(LICENSE|THIRD-PARTY-NOTICES)(\.TXT)?$'
-            if (!$notices) { throw "Runtime licence missing in $pack." }
-            foreach ($notice in $notices) {
-                Copy-Item -LiteralPath $notice.FullName -Destination (Join-Path $payload "$label-$($notice.Name)")
-            }
-        }
-    }
-
     & $sdk restore installer/Llano.Installer.wixproj --configfile NuGet.config
     if ($LASTEXITCODE -ne 0) { throw 'Installer restore failed.' }
     & $sdk build installer/Llano.Installer.wixproj -c Release --no-restore -o $stage "-p:PublishDirectory=$payload"

@@ -48,7 +48,7 @@ public partial class MainWindow
             var data = liveHistory.Archive();
             historySave = Task.Run(() => WriteHistory(data));
         }
-        if ((archived || recorded && historyRange <= TimeSpan.FromMinutes(5)) && SpeedHistory.IsVisible)
+        if ((archived || recorded && historyRange <= TimeSpan.FromMinutes(5)) && DashboardVisible && SpeedHistory.IsVisible)
             ShowHistory(now);
     }
 
@@ -66,18 +66,17 @@ public partial class MainWindow
         }
     }
 
-    private void SaveHistoryOnExit()
+    private Task SaveHistoryOnExitAsync()
     {
         var previous = historySave;
-        if (!historyChanged && previous is null) return;
+        if (!historyChanged && previous is null) return Task.CompletedTask;
         bool dirty = historyChanged;
         var data = liveHistory.Archive();
-        var flush = Task.Run(async () =>
+        return Task.Run(async () =>
         {
             bool saved = previous is null || await previous;
             if (dirty || !saved) WriteHistory(data);
         });
-        if (!flush.Wait(TimeSpan.FromSeconds(1))) Debug.WriteLine("Cooling history save exceeded the exit time budget.");
     }
 
     private void ChangeHistoryRange(object sender, SelectionChangedEventArgs e)
@@ -90,6 +89,6 @@ public partial class MainWindow
     private void ShowHistory(DateTimeOffset now)
     {
         var history = simulate ? demoHistory : liveHistory;
-        SpeedHistory.Show(history.View(now, historyRange), now, historyRange);
+        SpeedHistory.Show(history, now, historyRange);
     }
 }

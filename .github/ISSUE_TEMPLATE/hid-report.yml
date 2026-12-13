@@ -1,0 +1,37 @@
+name: Cooler compatibility and HID report
+description: Help identify a V12 Ultra that Llano Ultra Control does not recognise.
+title: "[HID] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow the [USB check instructions](https://github.com/jsculli0n/llano-ultra-control#submit-a-hid-report) in version 1.0.12 or later.
+        This issue is public. Remove unrelated devices, serial numbers, device paths and personal information.
+  - type: input
+    id: model
+    attributes:
+      label: Model printed on the cooler
+      placeholder: Llano V12 Ultra
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: USB report
+      description: In Settings → Cooler & USB, select Copy USB report and paste the reviewed text here. Include the result even if no new interfaces appeared.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: vendor
+    attributes:
+      label: Does Myth.cool recognise the cooler?
+      options:
+        - Not tested
+        - "Yes"
+        - "No"
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional details
+      description: Include your Windows version, whether you connected directly or through a hub, and any message shown in the app.

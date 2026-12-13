@@ -6,8 +6,6 @@ using Llano.Core;
 
 namespace Llano.App;
 
-internal enum Component { Cpu, Gpu, Memory, Motherboard, Storage }
-
 internal sealed record SensorReading(string Id, Component Component, string Hardware, string Name,
     string Unit, double? Value, TimeSpan SampledAt)
 {
@@ -28,16 +26,17 @@ internal sealed class SensorMonitor
 {
     private readonly Stopwatch clock;
     private SensorSnapshot snapshot = SensorSnapshot.Empty;
-    private volatile bool detailedSensors;
-    private volatile bool memorySensors;
+    private volatile SensorDemand? demand;
     public SensorSnapshot Snapshot => Volatile.Read(ref snapshot);
 
     public SensorMonitor(Stopwatch clock) => this.clock = clock;
 
-    public void SetDemand(bool detailed, bool memory)
+    public void SetDemand(bool detailed, bool allFields, StatsMetrics overlay, bool enabled = true)
     {
-        memorySensors = memory;
-        detailedSensors = detailed;
+        if (!enabled) demand = null;
+        else if (demand is not { } current || current.ExtendedHardware != detailed ||
+            current.AllFields != allFields || current.Overlay != overlay)
+            demand = new(detailed, allFields, overlay);
     }
 
     public async Task RunAsync(CancellationToken stop, bool cpuOnly = false)
@@ -48,21 +47,28 @@ internal sealed class SensorMonitor
             IsGpuEnabled = !cpuOnly
         };
         bool opened = false;
-        try
-        {
-            computer.Open();
-            opened = true;
-        }
-        catch (Exception error)
-        {
-            Debug.WriteLine($"LibreHardwareMonitor initialization failed ({error.GetType().Name}, 0x{error.HResult:X8}).");
-        }
+        bool attemptedOpen = false;
 
         try
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
             do
             {
+                // Simulation supplies its own samples. A demo-only session never opens the sensor drivers.
+                if (demand is not { } requested)
+                {
+                    Volatile.Write(ref snapshot, SensorSnapshot.Empty);
+                    continue;
+                }
+                if (!attemptedOpen)
+                {
+                    attemptedOpen = true;
+                    try { computer.Open(); opened = true; }
+                    catch (Exception error)
+                    {
+                        Debug.WriteLine($"LibreHardwareMonitor initialization failed ({error.GetType().Name}, 0x{error.HResult:X8}).");
+                    }
+                }
                 var readings = new List<SensorReading>();
                 var sampledAt = clock.Elapsed;
                 if (opened)
@@ -71,10 +77,9 @@ internal sealed class SensorMonitor
                     {
                         if (!cpuOnly)
                         {
-                            bool detailed = detailedSensors;
-                            computer.IsMemoryEnabled = detailed || memorySensors;
-                            computer.IsMotherboardEnabled = detailed;
-                            computer.IsStorageEnabled = detailed;
+                            computer.IsMemoryEnabled = requested.NeedsMemory;
+                            computer.IsMotherboardEnabled = requested.ExtendedHardware;
+                            computer.IsStorageEnabled = requested.ExtendedHardware;
                         }
                         foreach (var hardware in computer.Hardware)
                         {
@@ -87,7 +92,7 @@ internal sealed class SensorMonitor
                                 HardwareType.Storage => Component.Storage,
                                 _ => null
                             };
-                            if (component is { } kind) ReadHardware(hardware, kind, readings, sampledAt);
+                            if (component is { } kind) ReadHardware(hardware, kind, readings, sampledAt, requested);
                         }
                     }
                     catch (Exception e) when (!stop.IsCancellationRequested)
@@ -110,13 +115,13 @@ internal sealed class SensorMonitor
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         finally
         {
-            try { computer.Close(); }
+            try { if (attemptedOpen) computer.Close(); }
             catch (Exception e) { Debug.WriteLine(e); }
         }
     }
 
     private static void ReadHardware(IHardware hardware, Component component,
-        List<SensorReading> readings, TimeSpan sampledAt)
+        List<SensorReading> readings, TimeSpan sampledAt, SensorDemand requested)
     {
         try
         {
@@ -136,7 +141,7 @@ internal sealed class SensorMonitor
                     SensorType.Throughput => "B/s",
                     _ => null
                 };
-                if (unit is not null)
+                if (unit is not null && requested.Includes(component, unit))
                 {
                     double? value = sensor.Value is { } v && float.IsFinite(v) ? v : null;
                     readings.Add(new($"lhm:{sensor.Identifier}", component, hardware.Name, sensor.Name, unit, value, sampledAt));
@@ -145,7 +150,7 @@ internal sealed class SensorMonitor
         }
         catch (Exception e) { Debug.WriteLine(e); }
 
-        foreach (var child in hardware.SubHardware) ReadHardware(child, component, readings, sampledAt);
+        foreach (var child in hardware.SubHardware) ReadHardware(child, component, readings, sampledAt, requested);
     }
 }
 

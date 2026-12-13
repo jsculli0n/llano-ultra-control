@@ -34,6 +34,8 @@ dotnet package list --project installer/RemovePreferences/RemovePreferences.cspr
 
 PresentMon is downloaded separately. Packaging verifies the executable and licence against their pinned SHA-256 values.
 
+Portable and installer builds copy HidSharp's licence from the version in the published dependency manifest. Self-contained builds also copy the licences and available notices from the matching .NET and Windows Desktop runtime packs.
+
 ## Hardware checks
 
 ```powershell

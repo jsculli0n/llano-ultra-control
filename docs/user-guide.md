@@ -12,30 +12,38 @@ Connect the cooler’s power adapter and USB data cable. Turn the cooler on and 
 
 - **Quiet** starts at 300 RPM at light loads. **Balanced** responds to sustained heat. **Boost** provides more airflow. These presets require a CPU temperature. They also respond to the GPU when its temperature is available. **Manual** holds the selected speed.
 - **Custom curves** supports shared or separate CPU and GPU curves and fixed speeds. Use **Test temperature** before applying a curve. **Start from a preset** loads Quiet, Balanced, or Boost into the draft.
-- **Cooling history** shows cooler RPM and CPU/GPU temperature together. Select a time range from 60 seconds to 24 hours and hover over the chart for individual readings. Longer history is stored locally while the app is running. The latest five minutes have higher detail during the current session.
+- **Cooling history** shows cooler RPM and CPU/GPU temperature together. Select a time range from 60 seconds to 24 hours. Hover over the chart for a reading, or tab to it and use the left and right arrow keys. **Home** selects the oldest visible sample and **End** follows the latest. Longer history is stored locally while the app is running. The latest five minutes have higher detail during the current session.
 - **Lighting** offers presets and a preview. Use **Load from cooler** to copy its current settings, adjust brightness or open **Customize lighting**, then select **Apply to cooler**. The firmware provides five colours and four effects.
 - Moving the physical dial pauses software fan control. If the CPU reading is lost during an automatic preset, or a required reading is lost during a custom curve, the controller uses the configured maximum until the readings return.
 
 ## Settings and troubleshooting
 
+On **Sensors**, press **Ctrl+F** to search by component, hardware or sensor name. Press **Esc** in the search box to clear the search. Clear **Temperatures only** to see other readings.
+
+Right-click the notification area icon to show or hide desktop stats without opening the dashboard. This saves your choice. If no readings are selected, **Choose desktop stats…** opens the overlay settings.
+
 - **USB disconnected.** Reconnect the USB data cable at both ends. Try another laptop port or connect directly for testing.
+- **Cooler not recognised.** In **Settings → Cooler & USB**, eject any storage on the cooler’s hub and disconnect hub peripherals. Leave the power adapter connected. Unplug the cooler’s USB data cable, select **Start USB check**, then reconnect only that cable. Wait a few seconds and select **Check connected cooler**. Use **Check again** if Windows is still detecting devices. **Reset** clears the comparison.
+
+  Review the new HID interfaces and select **Copy USB report** to include the results in a [compatibility issue](https://github.com/jsculli0n/llano-ultra-control/issues/new?template=hid-report.yml). Include the model printed on the cooler and whether the vendor app recognises it. Omit serial numbers. The report excludes device paths and serial numbers. It can include unrelated devices connected during the check. No report is uploaded automatically. A different USB ID or layout needs separate verification before control is available.
 - **Cooler off.** In **Settings → Cooler & USB**, choose **Turn cooler on** or hold the cooler’s physical power button. Power changes may interrupt devices attached to the cooler’s USB hub. Eject attached storage before changing power.
 - **Sensor and FPS access.** In the MSI-installed app, select **Settings → General → Enable sensor and FPS access** and approve once from your Windows administrator account. The helper starts when the app requests CPU temperature, CPU clock, or FPS and exits when the app releases it. Opening the app and starting at sign-in use standard permissions. Older elevated sign-in setups switch to the helper at sign-in and retain sensor access. Use the same setting to revoke access.
 - **CPU temperature unavailable.** Enable sensor and FPS access, then check **Settings → Diagnostics** for the sensor source. Some laptops need optional [PawnIO](https://pawnio.eu/) or can get temperature readings from HWiNFO with **Shared Memory Support** enabled. Manual speed works when the cooler is reachable over USB.
-- **Resume cooling at sign-in.** Temperature-based profiles wait for five seconds of fresh readings before taking control. A preset still responds to sustained critical heat.
+- **Resume cooling at sign-in.** Settings shows which cooling profile will resume. Applying a custom curve to a connected cooler remembers its points, limits and sensors, including unsaved edits. You can then preview, edit or remove a saved profile and still resume the applied settings. Apply another mode to change the sign-in choice. Older installations use the previously selected profile until you apply one. Temperature-based profiles wait for five seconds of fresh readings before taking control.
 - **Updates.** Select **Settings → About → Check for updates**. If a newer version is available, open the GitHub release page to download it.
 - **Saved settings could not be read.** The app opens with defaults. On the next save it keeps the original in a `settings-recovery-*.json` file in `%LOCALAPPDATA%\LlanoUltraControl`.
+- **Settings could not be saved.** Your changes stay active while the app is open. Point to the warning for details. Check free disk space, permissions and whether another program has `settings.json` open, then select **Retry save**. If Exit warns that changes may be lost, choose **No** to return to the dashboard and retry.
 - **Desktop stats.** Go to **Settings → Stats overlay** to choose grouped readings, opacity, colours, position, layout, and text size. The click-through overlay stays visible while the app is in the notification area. **FPS** uses the bundled PresentMon console helper for the foreground app and may need administrator access. CPU clock prefers hardware readings. An **≈** before the GHz value indicates a Windows performance-counter estimate, which can track boost without administrator access.
 - **Turn the cooler off at shutdown and on at sign-in.** This is off by default and also applies when restarting Windows. Keep the app running for shutdown and enable **Start in tray at sign-in** under **Settings → General** so the app can turn the cooler on. The app waits up to 45 seconds for the cooler to respond over USB after sign-in.
 - **Themes and tray.** Switch themes or change what closing the window does under **Settings → General**. The app closes to the tray by default. Use the tray menu to reopen it or exit.
-- **Simulation.** Enable it in **Settings → Diagnostics** and use **Simulation inputs** on Cooling. The app reads USB status without writing settings while in simulation.
+- **Simulation.** Enable it in **Settings → Diagnostics** and use **Simulation inputs** on Cooling. If a simulated CPU loss prevents a preset from starting, select **Show simulation inputs** and clear **Simulate CPU sensor loss**. The app reads USB status without writing settings while in simulation.
 
 ## Verify the download
 
 The ZIP and MSI are unsigned. Windows may display a warning or block them under a local security policy. Download from the project’s release and compare the SHA-256 value with `SHA256SUMS.txt`. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
 
 ```powershell
-Get-FileHash .\LlanoUltraControl-1.0.10-win-x64-portable.zip -Algorithm SHA256
+Get-FileHash .\LlanoUltraControl-1.0.11-win-x64-portable.zip -Algorithm SHA256
 ```
 
 ## Uninstall

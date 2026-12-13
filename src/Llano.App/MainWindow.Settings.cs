@@ -23,28 +23,54 @@ public partial class MainWindow
             button.IsEnabled = File.Exists(Path.Combine(AppContext.BaseDirectory, (string)button.Tag));
     }
 
+    private void Persist(AppSettings next)
+    {
+        // Build subsequent edits from this snapshot immediately. Editors replace arrays on change.
+        var previous = settings;
+        settings = next;
+        if (previous.SelectedProfile != next.SelectedProfile || previous.Profiles != next.Profiles ||
+            previous.LastCoolingMode != next.LastCoolingMode || previous.ManualRpm != next.ManualRpm ||
+            previous.LastCustomProfile != next.LastCustomProfile)
+            UpdateSignInLabel();
+        QueueSettingsSave();
+    }
+
+    private void RetrySave(object sender, RoutedEventArgs e) => QueueSettingsSave();
+
+    private void QueueSettingsSave()
+    {
+        var batch = settingsWriter.Enqueue(settings);
+        if (batch == pendingSettingsSave) return;
+        pendingSettingsSave = batch;
+        RetrySettings.IsEnabled = false;
+        _ = ShowSaveResultAsync(batch);
+    }
+
+    private async Task ShowSaveResultAsync(Task<Exception?> batch)
+    {
+        var error = await batch;
+        // A newer batch can start before this continuation reaches the dispatcher.
+        if (closing || batch != pendingSettingsSave) return;
+        SettingsWarning.Visibility = VisibilityFor(error is not null);
+        RetrySettings.IsEnabled = error is not null;
+        SettingsWarningText.Text = error is null ? "" :
+            "Couldn’t save settings. Changes apply to this session only.";
+        SettingsWarning.ToolTip = error?.Message;
+    }
+
     private void ChangeTheme(object sender, SelectionChangedEventArgs e)
     {
         if (!initialized || ThemePicker.SelectedIndex < 0) return;
         var selected = (AppTheme)ThemePicker.SelectedIndex;
         if (selected == settings.Theme) return;
-        try
-        {
-            Persist(settings with { Theme = selected });
-            AppPalette.Apply(selected);
-            SpeedGauge.InvalidateVisual();
-            SpeedHistory.InvalidateVisual();
-            CurvePlot.InvalidateVisual();
-            UpdateLighting();
-            FanStatus.Foreground = (System.Windows.Media.Brush)FindResource(
-                lastDecision.State == FanState.SensorFallback ? "Warning" : "Muted");
-            ThemeStatus.Text = "";
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            ThemePicker.SelectedIndex = (int)settings.Theme;
-            ThemeStatus.Text = "Couldn’t save the theme. " + error.Message;
-        }
+        Persist(settings with { Theme = selected });
+        AppPalette.Apply(selected);
+        SpeedGauge.InvalidateVisual();
+        SpeedHistory.InvalidateVisual();
+        CurvePlot.InvalidateVisual();
+        UpdateLighting();
+        FanStatus.Foreground = (System.Windows.Media.Brush)FindResource(
+            lastDecision.State == FanState.SensorFallback ? "Warning" : "Muted");
     }
 
     private void ChangeSettingsSection(object sender, SelectionChangedEventArgs e)
@@ -59,15 +85,8 @@ public partial class MainWindow
         SettingsScroll.ScrollToTop();
     }
 
-    private void SaveTrayPreference(object sender, RoutedEventArgs e)
-    {
-        try { Persist(settings with { CloseToTray = CloseToTray.IsChecked == true }); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            CloseToTray.IsChecked = settings.CloseToTray;
-            ShowMessage("Couldn’t save the tray preference. " + error.Message);
-        }
-    }
+    private void SaveTrayPreference(object sender, RoutedEventArgs e) =>
+        Persist(settings with { CloseToTray = CloseToTray.IsChecked == true });
 
     private void OpenReleaseDocument(object sender, RoutedEventArgs e)
     {
@@ -75,7 +94,7 @@ public partial class MainWindow
         string path = Path.Combine(AppContext.BaseDirectory, file);
         if (!File.Exists(path))
         {
-            AboutStatus.Text = "This document is included with the portable ZIP and MSI.";
+            AboutStatus.Text = $"The file {file} is missing from the app folder.";
             return;
         }
         try
@@ -147,7 +166,6 @@ public partial class MainWindow
         {
             { Powered: false } => "Turn cooler on",
             null => "Check USB connection",
-            _ when CpuSource.Text.Length == 0 && GpuSource.Text.Length == 0 => "Get temperature readings",
             _ => ""
         };
         CoolingHelp.Visibility = VisibilityFor(action.Length > 0);
@@ -157,6 +175,6 @@ public partial class MainWindow
     private void OpenCoolingHelp(object sender, RoutedEventArgs e)
     {
         Navigation.SelectedItem = SettingsPage;
-        SettingsSections.SelectedIndex = coolerStatus is { Powered: true } ? 2 : 1;
+        SettingsSections.SelectedIndex = 1;
     }
 }

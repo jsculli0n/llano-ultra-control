@@ -7,6 +7,9 @@ namespace Llano.App;
 
 public partial class MainWindow
 {
+    private FanProfile? comparedProfile;
+    private bool draftMatchesProfile;
+
     private void ReloadProfiles()
     {
         ProfilesList.ItemsSource = settings.Profiles.Select(p => p.Name).ToArray();
@@ -60,7 +63,7 @@ public partial class MainWindow
         bool separate = FanModeList.SelectedIndex == (int)FanMode.SeparateCurves;
         CurvePlot.Plot((separate ? CpuCurve.Values : SharedCurve.Values) ?? [], separate ? GpuCurve.Values : null);
         UpdateCurveEstimate();
-        UpdateCoolingActions();
+        InvalidateDraftComparison();
     }
 
     private void ChangeCurveEditor(object sender, SelectionChangedEventArgs e)
@@ -75,17 +78,33 @@ public partial class MainWindow
     {
         if (!initialized || loading) return;
         UpdateCurveEstimate();
-        if (sender != CurvePreviewTemperature) UpdateCoolingActions();
+        if (sender != CurvePreviewTemperature) InvalidateDraftComparison();
     }
 
     private void ChangeProfileDraft(object sender, RoutedEventArgs e)
     {
-        if (initialized && !loading && Navigation.SelectedItem == FanPage) UpdateCoolingActions();
+        if (initialized && !loading) InvalidateDraftComparison();
+    }
+
+    private void InvalidateDraftComparison()
+    {
+        comparedProfile = null;
+        if (Navigation.SelectedItem == FanPage) UpdateCoolingActions();
     }
 
     private bool IsCustomDraftApplied()
     {
         if (!IsSameControlSession || activeCoolingMode is not null || runningProfile is not { } active) return false;
+        if (!ReferenceEquals(active, comparedProfile))
+        {
+            draftMatchesProfile = DraftMatches(active);
+            comparedProfile = active;
+        }
+        return draftMatchesProfile;
+    }
+
+    private bool DraftMatches(FanProfile active)
+    {
         try
         {
             var draft = ReadProfile(forPreview: true);
@@ -197,9 +216,9 @@ public partial class MainWindow
                 settings.Profiles.Select(p => p.Name == original ? edited : p).ToArray();
             Persist(settings with { Profiles = profiles, SelectedProfile = edited.Name });
             ReloadProfiles();
-            ShowMessage($"Saved profile {edited.Name}.");
+            ShowMessage(create ? $"Created profile {edited.Name}." : $"Updated profile {edited.Name}.");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (ArgumentException error)
         {
             ShowMessage(error.Message);
         }
@@ -208,19 +227,9 @@ public partial class MainWindow
     private void DeleteProfile(object sender, RoutedEventArgs e)
     {
         if (settings.Profiles.Length <= 1 || ProfilesList.SelectedItem is not string name) return;
-        try
-        {
-            var profiles = settings.Profiles.Where(p => p.Name != name).ToArray();
-            Persist(settings with { Profiles = profiles, SelectedProfile = profiles[0].Name });
-            ReloadProfiles();
-            ShowMessage($"Removed profile {name}.");
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { ShowMessage(error.Message); }
-    }
-
-    private void Persist(AppSettings next)
-    {
-        store.Save(next);
-        settings = next;
+        var profiles = settings.Profiles.Where(p => p.Name != name).ToArray();
+        Persist(settings with { Profiles = profiles, SelectedProfile = profiles[0].Name });
+        ReloadProfiles();
+        ShowMessage($"Removed profile {name}.");
     }
 }

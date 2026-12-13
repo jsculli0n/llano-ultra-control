@@ -12,17 +12,9 @@ public partial class MainWindow
 
     private void SaveShutdownPower(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            Persist(settings with { PowerOffAtShutdown = PowerOffAtShutdown.IsChecked == true });
-            if (!settings.PowerOffAtShutdown) signInPower = null;
-            PowerMessage.Text = "Power preference saved.";
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            PowerOffAtShutdown.IsChecked = settings.PowerOffAtShutdown;
-            PowerMessage.Text = error.Message;
-        }
+        Persist(settings with { PowerOffAtShutdown = PowerOffAtShutdown.IsChecked == true });
+        if (!settings.PowerOffAtShutdown) signInPower = null;
+        PowerMessage.Text = "Power preference updated.";
     }
 
     private void UpdatePowerControls()

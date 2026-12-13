@@ -67,9 +67,6 @@ public partial class App : Application
             startupNotice = "Couldn’t read saved settings. Defaults are active. The next save will keep a copy of the original in the app data folder.";
         }
 
-        if (trayLaunch && StartupRegistration.IsInstalled && StartupRegistration.IsElevated)
-            StartupRegistration.TryMigrateElevatedStartup();
-
         var window = new MainWindow(trayLaunch, demo, store, settings, startupNotice);
         MainWindow = window;
         showListener = ThreadPool.RegisterWaitForSingleObject(showRequest,

@@ -15,10 +15,15 @@ public sealed record AppSettings
     public AppTheme Theme { get; init; } = AppTheme.EmberRed;
     public bool CloseToTray { get; init; } = true;
     public CoolingMode? LastCoolingMode { get; init; }
+    public FanProfile? LastCustomProfile { get; init; }
     public int ManualRpm { get; init; } = 1200;
     public Lighting? LastLighting { get; init; }
     public LightingPreset[] LightingPresets { get; init; } = [];
     public StatsOverlaySettings StatsOverlay { get; init; } = new();
+
+    public FanProfile GetSignInProfile() => LastCoolingMode is { } mode
+        ? CoolingPresets.Create(mode, ManualRpm)
+        : LastCustomProfile ?? Profiles.First(p => p.Name == SelectedProfile);
 }
 
 public sealed record LightingPreset(string Name, Lighting Lighting);
@@ -26,7 +31,12 @@ public sealed record LightingPreset(string Name, Lighting Lighting);
 public sealed class SettingsStore(string path, SpeedLimits limits)
 {
     private const long MaximumBytes = 4 * 1024 * 1024;
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        AllowDuplicateProperties = false,
+        Converters = { new JsonStringEnumConverter() }
+    };
     private readonly string fullPath = Path.GetFullPath(path);
     private bool preserveOriginal;
 
@@ -93,6 +103,8 @@ public sealed class SettingsStore(string path, SpeedLimits limits)
             settings.Profiles.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != settings.Profiles.Length ||
             !settings.Profiles.Any(p => p.Name == settings.SelectedProfile) ||
             (settings.LastCoolingMode is { } mode && !Enum.IsDefined(mode)) ||
+            (settings.LastCustomProfile is { } custom && (custom.Mode == FanMode.Automatic ||
+                custom.Validate(limits, requireSensors: true) is not null)) ||
             settings.ManualRpm < limits.Minimum || settings.ManualRpm > limits.Maximum ||
             settings.LastLighting?.IsValid() == false ||
             settings.LightingPresets is null ||

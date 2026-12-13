@@ -9,21 +9,75 @@ internal sealed class WindowsCpuClock
     private IntPtr query;
     private IntPtr performance;
     private double nominalMhz;
+    private Task<double?>? pending;
+    private Task cleanup = Task.CompletedTask;
+    private long startedAt;
+    private long lastSampleAt;
     private long nextSample;
     private double? lastMhz;
 
+    // Called by the dispatcher. A slow PDH provider must not stall the UI or the fan sensor worker.
     public double? ReadMhz()
     {
+        if (!cleanup.IsCompleted) return null;
         long now = Stopwatch.GetTimestamp();
-        if (now < nextSample) return lastMhz;
-        nextSample = now + Stopwatch.Frequency * 3 / 4;
+        if (pending is null || pending.IsCompleted)
+        {
+            if (pending is not null)
+            {
+                lastMhz = pending.Result;
+                lastSampleAt = startedAt;
+            }
+            if (now >= nextSample)
+            {
+                startedAt = now;
+                nextSample = now + Stopwatch.Frequency * 3 / 4;
+                pending = Task.Run(Collect);
+            }
+        }
+        return now - lastSampleAt <= 5 * Stopwatch.Frequency ? lastMhz : null;
+    }
 
+    public Task StopAsync()
+    {
+        if (pending is not { } reading) return cleanup;
+        pending = null;
+        lastMhz = null;
+        // Keep the common disabled path free of task and closure allocations.
+        return cleanup = CloseAfterReadAsync(reading);
+    }
+
+    private Task CloseAfterReadAsync(Task reading) => Task.Run(async () =>
+    {
+        // Never close a query during collection, even if the overlay is toggled rapidly.
+        try { await reading.ConfigureAwait(false); }
+        finally
+        {
+            CloseQuery();
+            nextSample = 0;
+        }
+    });
+
+    private double? Collect()
+    {
+        try { return ReadCounter(); }
+        catch (Exception error)
+        {
+            Debug.WriteLine($"Windows CPU clock unavailable: {error.Message}");
+            CloseQuery();
+            nextSample = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 30;
+            return null;
+        }
+    }
+
+    private double? ReadCounter()
+    {
         if (query == IntPtr.Zero)
         {
             if (!Open())
             {
-                Stop();
-                nextSample = now + Stopwatch.Frequency * 30;
+                CloseQuery();
+                nextSample = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 30;
             }
             return null;
         }
@@ -33,16 +87,14 @@ internal sealed class WindowsCpuClock
         if (PdhCollectQueryData(query) != 0 ||
             PdhGetFormattedCounterValue(performance, FormatDoubleWithoutCap, IntPtr.Zero, out var sample) != 0 ||
             sample.Status > 1 || !double.IsFinite(sample.Value) || sample.Value <= 0)
-            return lastMhz = null;
-        return lastMhz = nominalMhz * sample.Value / 100;
+            return null;
+        return nominalMhz * sample.Value / 100;
     }
 
-    public void Stop()
+    private void CloseQuery()
     {
         if (query != IntPtr.Zero) PdhCloseQuery(query);
         query = IntPtr.Zero;
-        nextSample = 0;
-        lastMhz = null;
     }
 
     private bool Open()

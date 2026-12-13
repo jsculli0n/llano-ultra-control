@@ -31,13 +31,11 @@ public sealed class CoolingHistory
     {
         archived = false;
         if (lastRecent is { } latest && sample.At < latest)
-        {
             lastRecent = KeepThrough(recent, sample.At);
-            if (lastRetained > sample.At)
-            {
-                lastRetained = KeepThrough(retained, sample.At);
-                archived = true;
-            }
+        if (lastRetained > sample.At)
+        {
+            lastRetained = KeepThrough(retained, sample.At);
+            archived = true;
         }
         if (lastRecent is { } previous && sample.At - previous < SampleInterval) return false;
         lastRecent = sample.At;
@@ -55,20 +53,42 @@ public sealed class CoolingHistory
 
     public CoolingSample[] View(DateTimeOffset now, TimeSpan range)
     {
-        DateTimeOffset start = now - range;
-        if (!recent.TryPeek(out var first))
-            return retained.Where(s => s.At >= start && s.At <= now).ToArray();
+        var result = new List<CoolingSample>();
+        CopyViewTo(result, now, range);
+        return result.ToArray();
+    }
 
-        var detail = recent.Where(s => s.At >= start && s.At <= now);
-        return start >= first.At ? detail.ToArray() :
-            [.. retained.Where(s => s.At >= start && s.At < first.At && s.At <= now), .. detail];
+    public void CopyViewTo(List<CoolingSample> destination, DateTimeOffset now, TimeSpan range)
+    {
+        destination.Clear();
+        DateTimeOffset start = now - range;
+        bool hasDetail = recent.TryPeek(out var first);
+        if (!hasDetail || start < first.At)
+        {
+            foreach (var sample in retained)
+            {
+                if (sample.At > now || hasDetail && sample.At >= first.At) break;
+                if (sample.At >= start) destination.Add(sample);
+            }
+        }
+        foreach (var sample in recent)
+        {
+            if (sample.At > now) break;
+            if (sample.At >= start) destination.Add(sample);
+        }
     }
 
     public CoolingSample[] Archive() => retained.ToArray();
 
     public static CoolingSample? Nearest(ReadOnlySpan<CoolingSample> orderedSamples, DateTimeOffset time)
     {
-        if (orderedSamples.IsEmpty) return null;
+        int index = NearestIndex(orderedSamples, time);
+        return index >= 0 ? orderedSamples[index] : null;
+    }
+
+    public static int NearestIndex(ReadOnlySpan<CoolingSample> orderedSamples, DateTimeOffset time)
+    {
+        if (orderedSamples.IsEmpty) return -1;
         int low = 0, high = orderedSamples.Length;
         while (low < high)
         {
@@ -76,11 +96,9 @@ public sealed class CoolingHistory
             if (orderedSamples[middle].At < time) low = middle + 1;
             else high = middle;
         }
-        if (low == 0) return orderedSamples[0];
-        var before = orderedSamples[low - 1];
-        if (low == orderedSamples.Length) return before;
-        var after = orderedSamples[low];
-        return time - before.At <= after.At - time ? before : after;
+        if (low == 0) return 0;
+        if (low == orderedSamples.Length) return low - 1;
+        return time - orderedSamples[low - 1].At <= orderedSamples[low].At - time ? low - 1 : low;
     }
 
     private static DateTimeOffset? KeepThrough(Queue<CoolingSample> queue, DateTimeOffset time)

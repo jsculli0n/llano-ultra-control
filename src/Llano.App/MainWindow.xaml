@@ -1,6 +1,6 @@
 <Window x:Class="Llano.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Llano.App"
-        Title="Llano Ultra Control" Width="1090" Height="780" MinWidth="880" MinHeight="600"
+        Title="Llano Ultra Control" Width="1090" Height="780" MinWidth="680" MinHeight="480"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowFill}" Foreground="{DynamicResource Text}"
         FontFamily="Segoe UI" FontSize="14">
   <Grid Background="{DynamicResource WindowFill}">
@@ -28,8 +28,9 @@
           <StackPanel Margin="0,0,5,3">
             <TextBlock Text="Cooling" Style="{StaticResource PageTitle}"/>
             <Grid Margin="0,0,0,12">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Card}" Margin="0,0,6,0" Padding="18,12" BorderBrush="{DynamicResource AccentBorder}" Background="{DynamicResource HeroFill}">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border x:Name="SpeedCard" Style="{StaticResource Card}" Padding="18,12" BorderBrush="{DynamicResource AccentBorder}" Background="{DynamicResource HeroFill}">
                 <DockPanel LastChildFill="True">
                   <local:FanSpeedGauge x:Name="SpeedGauge" DockPanel.Dock="Right" Width="110" Height="110" Focusable="False"/>
                   <StackPanel VerticalAlignment="Center">
@@ -42,7 +43,7 @@
                   </StackPanel>
                 </DockPanel>
               </Border>
-              <Border Grid.Column="1" Style="{StaticResource Card}" Margin="6,0,0,0" Padding="17,12">
+              <Border x:Name="TemperatureCard" Grid.Column="2" Style="{StaticResource Card}" Padding="17,12">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                   <StackPanel VerticalAlignment="Center" Margin="0,0,9,0">
@@ -100,7 +101,7 @@
                   <TextBlock x:Name="CoolingModeHint" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <DockPanel x:Name="CoolingCpuRequired" Visibility="Collapsed" Margin="0,8,0,0">
-                  <Button x:Name="CoolingSensorHelp" DockPanel.Dock="Right" Content="Check _Sensors" Click="OpenSensors"
+                  <Button x:Name="CoolingSensorHelp" DockPanel.Dock="Right" Content="Check _Sensors" Click="OpenCoolingSensorHelp"
                           Margin="10,0,0,0"/>
                   <TextBlock Text="Automatic presets need a CPU temperature. You can still set the speed with Manual."
                              Style="{StaticResource MutedText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -123,7 +124,23 @@
                   <TextBlock Text="●  CPU temperature" Foreground="#FFB06A" Margin="0,0,18,0"/>
                   <TextBlock Text="●  GPU temperature" Foreground="#84A9FF"/>
                 </WrapPanel>
-                <local:CoolingHistoryChart x:Name="SpeedHistory" Height="174" AutomationProperties.Name="Cooling history for RPM and temperatures"/>
+                <local:CoolingHistoryChart x:Name="SpeedHistory" Height="174" Focusable="True"
+                    AutomationProperties.Name="Cooling history for RPM and temperatures"
+                    AutomationProperties.HelpText="Use the left and right arrows to inspect readings. Home selects the oldest reading. End follows the latest."
+                    AutomationProperties.ItemStatus="{Binding KeyboardReading, RelativeSource={RelativeSource Self}}"/>
+                <TextBlock Text="{Binding KeyboardReading, ElementName=SpeedHistory}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=SpeedHistory}" Value="True">
+                          <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
               </StackPanel>
             </Border>
             <Expander x:Name="SimulationInputs" Header="Simulation inputs" Visibility="Collapsed" Padding="10,0">
@@ -142,10 +159,10 @@
       <TabItem x:Name="LightingPage" Header="_Lighting">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <Grid Margin="0,0,5,3">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="15"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <TextBlock Text="Lighting" Style="{StaticResource PageTitle}" Grid.ColumnSpan="3"/>
-            <StackPanel Grid.Row="1">
+            <StackPanel x:Name="LightingEditor" Grid.Row="1">
               <Border Style="{StaticResource Card}" Padding="15" Margin="0,0,0,12">
                 <StackPanel>
                   <TextBlock Text="Lighting presets" Style="{StaticResource SectionTitle}"/>
@@ -210,7 +227,7 @@
                 </Expander>
               </Border>
             </StackPanel>
-            <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}" BorderBrush="{DynamicResource AccentBorder}" VerticalAlignment="Top">
+            <Border x:Name="LightingPreviewCard" Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}" BorderBrush="{DynamicResource AccentBorder}" VerticalAlignment="Top">
               <StackPanel>
                 <TextBlock x:Name="LightingLookTitle" Text="Lighting preview" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
                 <TextBlock x:Name="LightingLookDetail" Style="{StaticResource MutedText}" Margin="0,0,0,10"/>
@@ -295,7 +312,7 @@
           </Grid>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="SensorsPage" Header="_Sensors">
+      <TabItem x:Name="SensorsPage" Header="_Sensors" PreviewKeyDown="SensorSearchShortcut">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -331,20 +348,22 @@
               </StackPanel>
             </DockPanel>
           </Border>
-          <DockPanel Grid.Row="3" Margin="0,0,0,11">
-            <ComboBox x:Name="ComponentFilter" DockPanel.Dock="Right" Width="168" Margin="12,0,0,0"
+          <WrapPanel Grid.Row="3" Margin="0,0,0,6">
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,5">
+              <Label Content="_Search" Target="{Binding ElementName=SensorSearch}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Padding="0,0,9,0"/>
+              <TextBox x:Name="SensorSearch" TextChanged="ChangeSensorSearch" Width="190" VerticalContentAlignment="Center"
+                       AutomationProperties.Name="Search sensors" AutomationProperties.AcceleratorKey="Ctrl+F"
+                       ToolTip="Ctrl+F to search, Esc to clear"/>
+              <Button x:Name="ClearSensorSearch" Content="Clear" Click="ClearSearch" Margin="6,0,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+            <CheckBox x:Name="TemperaturesOnly" Content="Temperatures only" IsChecked="True"
+                      Checked="ChangeReadingType" Unchecked="ChangeReadingType" VerticalAlignment="Center" Margin="0,0,12,5"/>
+            <ComboBox x:Name="ComponentFilter" Width="168" Margin="0,0,0,5"
                       AutomationProperties.Name="Filter readings by component" SelectionChanged="ChangeFilter">
               <ComboBoxItem Content="All components"/><ComboBoxItem Content="CPU"/><ComboBoxItem Content="GPU"/>
               <ComboBoxItem Content="Memory"/><ComboBoxItem Content="Motherboard"/><ComboBoxItem Content="Storage"/>
             </ComboBox>
-            <CheckBox x:Name="TemperaturesOnly" DockPanel.Dock="Right" Content="Temperatures only" IsChecked="True"
-                      Checked="ChangeReadingType" Unchecked="ChangeReadingType" VerticalAlignment="Center" Margin="10,0,0,0"/>
-            <StackPanel Orientation="Horizontal">
-              <Label Content="_Search" Target="{Binding ElementName=SensorSearch}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Padding="0,0,9,0"/>
-              <TextBox x:Name="SensorSearch" TextChanged="ChangeSensorSearch" MinWidth="190" VerticalContentAlignment="Center" AutomationProperties.Name="Search sensors"/>
-              <Button x:Name="ClearSensorSearch" Content="Clear" Click="ClearSearch" Margin="6,0,0,0" Visibility="Collapsed"/>
-            </StackPanel>
-          </DockPanel>
+          </WrapPanel>
           <DataGrid x:Name="ReadingsGrid" Grid.Row="4" AutoGenerateColumns="False" IsReadOnly="True" CanUserReorderColumns="False"
                     CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="31"
                     Background="{DynamicResource Panel}" RowBackground="{DynamicResource Panel}" AlternatingRowBackground="{DynamicResource Sidebar}"
@@ -370,8 +389,9 @@
           </DockPanel>
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <Grid Margin="0,0,6,4">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Grid.ColumnDefinitions><ColumnDefinition Width="1.32*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Border Style="{StaticResource Card}" VerticalAlignment="Top" BorderBrush="{DynamicResource AccentBorder}" Padding="16,13">
+              <Border x:Name="CurveEditorCard" Style="{StaticResource Card}" VerticalAlignment="Top" BorderBrush="{DynamicResource AccentBorder}" Padding="16,13">
                 <StackPanel>
                   <TextBlock x:Name="CurveTitle" Text="Fan curve" Style="{StaticResource SectionTitle}"/>
                   <TextBlock x:Name="FixedHint" Text="Fixed speed holds the RPM you enter in Profile settings." Style="{StaticResource MutedText}"/>
@@ -401,7 +421,7 @@
                   </StackPanel>
                 </StackPanel>
               </Border>
-              <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top" Padding="16,13">
+              <Border x:Name="ProfileSettingsCard" Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top" Padding="16,13">
                 <StackPanel>
                   <TextBlock Text="Profile settings" Style="{StaticResource SectionTitle}"/>
                   <TextBlock Text="Name" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
@@ -484,7 +504,6 @@
                                 AutomationProperties.Name="App theme">
                         <ComboBoxItem Content="Ember Red"/><ComboBoxItem Content="Violet"/><ComboBoxItem Content="Ice Blue"/><ComboBoxItem Content="Graphite"/>
                       </ComboBox>
-                      <TextBlock x:Name="ThemeStatus" Style="{StaticResource MutedText}" AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
                   </Border>
                   <Border Style="{StaticResource Card}" Margin="0,0,0,12">
@@ -532,6 +551,22 @@
                       <Button x:Name="PowerButton" Content="Turn cooler off" Click="ToggleCoolerPower" IsEnabled="False" HorizontalAlignment="Left" Margin="0,11,0,4"/>
                       <TextBlock x:Name="UsbHelp" Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
                       <TextBlock x:Name="PowerMessage" Style="{StaticResource MutedText}" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                      <TextBlock Text="Cooler not recognised?" Style="{StaticResource SectionTitle}"/>
+                      <TextBlock Text="Eject storage and unplug peripherals from the cooler’s hub. Disconnect the cooler’s USB data cable, leave power connected, then start the check."
+                                 Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                      <WrapPanel Margin="0,9,0,0">
+                        <Button x:Name="CompareUsb" Content="Start USB check" Click="CompareUsbConnections"/>
+                        <Button x:Name="ResetUsb" Content="Reset" Click="ResetUsbCheck" Visibility="Collapsed"/>
+                        <Button x:Name="CopyUsb" Content="Copy USB report" Click="CopyUsbReport" Visibility="Collapsed"/>
+                      </WrapPanel>
+                      <TextBlock x:Name="UsbCheckStatus" Text="Only newly connected HID interfaces are checked. No serial numbers or device paths are included."
+                                 Style="{StaticResource MutedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                      <TextBox x:Name="UsbReport" AutomationProperties.Name="New USB interface details" Visibility="Collapsed"
+                               IsReadOnly="True" TextWrapping="Wrap" MaxHeight="175" VerticalScrollBarVisibility="Auto"/>
                     </StackPanel>
                   </Border>
                 </StackPanel>
@@ -638,7 +673,22 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
           <TextBlock x:Name="FanStatus" Text="Fan control paused" FontWeight="SemiBold"/>
-          <TextBlock x:Name="Footer" Style="{StaticResource MutedText}" AutomationProperties.LiveSetting="Polite" Margin="0,3,0,0"/>
+          <TextBlock x:Name="Footer" AutomationProperties.LiveSetting="Polite" Margin="0,3,0,0">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                <Style.Triggers>
+                  <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+          <DockPanel x:Name="SettingsWarning" Visibility="Collapsed" Margin="0,6,0,0">
+            <Button x:Name="RetrySettings" DockPanel.Dock="Right" Content="Retry save" Click="RetrySave"
+                    AutomationProperties.HelpText="{Binding ToolTip, ElementName=SettingsWarning}"
+                    VerticalAlignment="Center" Margin="10,0,0,0"/>
+            <TextBlock x:Name="SettingsWarningText" TextWrapping="Wrap" Foreground="{DynamicResource Warning}"
+                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel>
         </StackPanel>
         <Button x:Name="PauseButton" Grid.Column="1" VerticalAlignment="Center" Content="_Pause cooling" Click="PauseFan"
                 Visibility="Collapsed" Margin="0"/>

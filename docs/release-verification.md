@@ -5,6 +5,7 @@ Use a clean Windows 11 x64 test machine or disposable VM. Keep a test copy of th
 ## Downloads and installation
 
 - Compare the ZIP and MSI hashes against `SHA256SUMS.txt`. The ZIP and MSI are unsigned.
+- When rebuilding a version from a different publish folder, extract the MSI payload and compare the hashes of `LlanoUltraControl.dll` and `Llano.Core.dll` with the current self-contained build.
 - Extract the ZIP and launch it as a standard user without a separately installed .NET runtime. Check that cooling starts paused, startup is described as MSI-only, and the About documents open.
 - Extract the small portable ZIP on a machine with the .NET 10 Desktop Runtime (x64) and check the same flows.
 - Install the MSI. Check the Start menu shortcut, version in About, and standard startup at sign-in. Upgrade with a legacy elevated startup task and verify it switches to standard permissions when sensor and FPS access is enabled or on the next sign-in.
@@ -21,3 +22,4 @@ Use a clean Windows 11 x64 test machine or disposable VM. Keep a test copy of th
 - Connect a disposable keyboard through the cooler. Leave storage disconnected for this test. Verify keyboard input before and after restarting Windows.
 - With automatic cooler power disabled, shut down Windows and verify that the app sends no power command. With the setting and Windows sign-in startup enabled, test both shutdown and restart. Verify that the cooler turns off at shutdown, turns on at sign-in, and restores USB control and keyboard input. Turn the cooler off manually and verify that it stays off during the same session.
 - Record the machine, cooler revision and observations. Document any interruption or failed test before publishing the release.
+- Apply a custom curve with an unsaved edit and enable resume at sign-in. Save a different profile, sign out and sign back in. Confirm that the first curve's limits and sensor selections are active. Then apply Manual and confirm that the next sign-in restores its RPM.

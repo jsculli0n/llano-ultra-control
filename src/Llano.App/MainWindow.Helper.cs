@@ -9,26 +9,26 @@ public partial class MainWindow
 {
     private TelemetryClient telemetry = null!;
     private bool helperEnabled;
-    private bool helperConfiguring;
+    private bool schedulerBusy;
     private bool UseTelemetryHelper => helperEnabled && !runningAsAdministrator && !simulate;
     private bool WantsFps => !simulate && settings.StatsOverlay.Enabled && settings.StatsOverlay.Metrics.HasFlag(StatsMetrics.Fps);
 
-    private void InitializeTelemetryHelper()
+    private void SetSchedulerBusy(bool busy)
     {
-        telemetry = new(clock);
-        try { helperEnabled = StartupRegistration.TelemetryEnabled(); }
-        catch (Exception error) { Debug.WriteLine(error); }
+        // Both dialogs modify scheduled tasks. Keep these operations ordered while the dashboard stays live.
+        schedulerBusy = busy;
+        bool enabled = StartupRegistration.IsInstalled && !busy;
+        StartupMode.IsEnabled = ResumeAtSignIn.IsEnabled = StartupApply.IsEnabled = TelemetrySetup.IsEnabled = enabled;
         UpdateHelperStatus();
     }
 
     private void UpdateHelperStatus()
     {
-        TelemetrySetup.IsEnabled = StartupRegistration.IsInstalled && !helperConfiguring;
         TelemetrySetup.Content = helperEnabled ? "Disable sensor and FPS access" : "Enable sensor and FPS access";
         TelemetryState.Text = !StartupRegistration.IsInstalled ? "Install the MSI to enable background sensor and FPS access." :
             telemetry.Status ?? (helperEnabled ? "Enabled. CPU readings and FPS are requested as needed." :
                 "Approve once in Windows to enable CPU temperature, CPU clock and FPS on demand.");
-        SensorAccessSettings.Visibility = VisibilityFor(!runningAsAdministrator && !helperEnabled);
+        SensorAccessSettings.Visibility = VisibilityFor(StartupRegistration.IsInstalled && !runningAsAdministrator && !helperEnabled);
         CpuAccessHelp.Text = runningAsAdministrator || helperEnabled
             ? "CPU temperature depends on hardware and driver support. Check Settings → Diagnostics for your current sensor source."
             : StartupRegistration.IsInstalled ? "Enable sensor and FPS access in Settings to try reading the CPU temperature."
@@ -37,16 +37,21 @@ public partial class MainWindow
 
     private async void ConfigureTelemetry(object sender, RoutedEventArgs e)
     {
-        if (helperConfiguring) return;
-        helperConfiguring = true;
-        UpdateHelperStatus();
+        if (schedulerBusy) return;
+        SetSchedulerBusy(true);
+        bool enable = !helperEnabled;
         try
         {
-            await StartupRegistration.SetTelemetryAsync(!helperEnabled);
-            helperEnabled = StartupRegistration.TelemetryEnabled();
+            bool enabled = await Task.Run(async () =>
+            {
+                await StartupRegistration.SetTelemetryAsync(enable);
+                return StartupRegistration.TelemetryEnabled();
+            });
+            if (closing) return;
+            helperEnabled = enabled;
             TelemetryNotice.Text = "";
-            LoadStartupState();
-            Refresh();
+            await ReadStartupStateAsync();
+            if (!closing) Refresh();
         }
         catch (Win32Exception error) when (error.NativeErrorCode == 1223)
         {
@@ -59,8 +64,7 @@ public partial class MainWindow
         }
         finally
         {
-            helperConfiguring = false;
-            if (!closing) UpdateHelperStatus();
+            if (!closing) SetSchedulerBusy(false);
         }
     }
 
@@ -80,7 +84,7 @@ public partial class MainWindow
             bool localHasTemperature = local.TemperatureSensors.Any(r => r.Component == Component.Cpu &&
                 TemperatureRank(r) < int.MaxValue && TemperatureIsFresh(r));
             var overlay = settings.StatsOverlay;
-            bool needTemperature = IsVisible && WindowState != WindowState.Minimized ||
+            bool needTemperature = DashboardVisible ||
                 runningProfile is { Mode: not FanMode.Fixed } && controller.Enabled ||
                 overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuTemperature);
             bool needClock = overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuClock);
@@ -89,7 +93,12 @@ public partial class MainWindow
                     !local.TemperatureSensors.Any(r => r.Id == id && TemperatureIsFresh(r)));
             if (missingProfileCpu || needTemperature && !localHasTemperature ||
                 needClock && ReadHardwareCpuClock(local.Readings) is null)
+            {
                 request |= TelemetryRequest.Cpu;
+                if (!(DashboardVisible && Navigation.SelectedItem == SensorsPage) && !needClock &&
+                    !(overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuUsage)))
+                    request |= TelemetryRequest.TemperaturesOnly;
+            }
             if (WantsFps) request |= TelemetryRequest.Fps;
         }
         telemetry.Request(request);
@@ -98,7 +107,7 @@ public partial class MainWindow
         {
             var extra = sampled.Reply.Cpu
                 .Where(r => r.SampledAt <= TimeSpan.FromSeconds(5) && (r.Unit != "°C" || r.Value is >= -40 and <= 150))
-                .Select(r => r with { SampledAt = sampled.ReceivedAt - r.SampledAt })
+                .Select(r => r with { SampledAt = sampled.RequestedAt - r.SampledAt })
                 .Where(IsFresh)
                 .ToArray();
             if (extra.Length > 0)
@@ -109,7 +118,8 @@ public partial class MainWindow
                 usingHelperReadings = true;
             }
         }
-        if (DashboardVisible) UpdateHelperStatus();
+        if (DashboardVisible && (Navigation.SelectedItem == SettingsPage || Navigation.SelectedItem == SensorsPage))
+            UpdateHelperStatus();
         return usingHelperReadings;
     }
 

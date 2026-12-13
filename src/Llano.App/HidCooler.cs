@@ -6,10 +6,14 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Llano.App;
 
-internal sealed record HidIdentity(ushort Revision, ushort UsagePage, ushort Usage, ushort Input, ushort Output, ushort Feature)
+internal sealed record HidIdentity(ushort Vendor, ushort Product, ushort Revision, ushort UsagePage, ushort Usage,
+    ushort Input, ushort Output, ushort Feature)
 {
+    public bool KnownCollection => Vendor == 0x374A && Product == 0xB101 && UsagePage == 0xFF00 && Usage == 1;
+    public bool Verified => KnownCollection && Revision == 0x1601 && Input == 65 && Output == 65 && Feature == 9;
+
     public override string ToString() =>
-        $"374A:B101  ·  Revision {Revision:X4}  ·  Usage {UsagePage:X4}/{Usage:X4}  ·  Reports in {Input}, out {Output}, feature {Feature} bytes";
+        $"{Vendor:X4}:{Product:X4}  ·  Revision {Revision:X4}  ·  Usage {UsagePage:X4}/{Usage:X4}  ·  Reports in {Input}, out {Output}, feature {Feature} bytes";
 }
 
 internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
@@ -19,9 +23,48 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
     private const uint BufferSmall = 0x1A;
     private const uint HidSuccess = 0x00110000;
     private static readonly TimeSpan FeatureTimeout = TimeSpan.FromSeconds(1);
-    private bool Supported => Identity is { Revision: 0x1601, UsagePage: 0xFF00, Usage: 1, Input: 65, Output: 65, Feature: 9 };
+    private bool Supported => Identity.Verified;
 
     public static IReadOnlyList<HidCooler> Find()
+    {
+        var matches = new List<HidCooler>();
+        foreach (var path in InterfacePaths(InterfacePrefix))
+            if (Inspect(path) is { KnownCollection: true } identity) matches.Add(new(identity, path));
+        return matches;
+    }
+
+    // Keep paths local to the comparison. They can contain a device serial number.
+    internal static HashSet<string> SnapshotPaths() => new(InterfacePaths(""), StringComparer.OrdinalIgnoreCase);
+
+    internal static string CompareConnections(HashSet<string> before) =>
+        DescribeAdded(before, InterfacePaths(""), Inspect);
+
+    internal static string DescribeAdded(HashSet<string> before, IEnumerable<string> after, Func<string, HidIdentity?> inspect)
+    {
+        var lines = new List<string>();
+        foreach (string path in after)
+        {
+            if (before.Contains(path)) continue;
+            if (lines.Count == 32)
+            {
+                lines.Add("More interfaces appeared. Repeat with only the cooler connected to the cable.");
+                break;
+            }
+            var identity = inspect(path);
+            string label = identity switch
+            {
+                null => "New HID interface · Windows could not read its details",
+                { Verified: true } => "Verified V12 Ultra layout",
+                { Vendor: 0x374A, Product: 0xB101 } => "Matching USB ID · unverified layout or revision",
+                _ => "New HID interface · model unknown"
+            };
+            lines.Add(identity is null ? label : $"{label}\n{identity}");
+        }
+        return lines.Count == 0 ? "No new HID interfaces appeared. Check power and the USB data cable, then try again."
+            : string.Join(Environment.NewLine, lines);
+    }
+
+    private static List<string> InterfacePaths(string prefix)
     {
         HidD_GetHidGuid(out Guid hid);
         for (int attempt = 0; attempt < 4; attempt++)
@@ -32,13 +75,12 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
             uint status = CM_Get_Device_Interface_List(ref hid, null, paths, length, 0);
             if (status == BufferSmall) continue;
             CheckConfigurationResult(status);
-            var matches = new List<HidCooler>();
+            var matches = new List<string>();
             ReadOnlySpan<char> remaining = paths;
             while (remaining.IndexOf('\0') is > 0 and int separator)
             {
                 var path = remaining[..separator];
-                if (path.StartsWith(InterfacePrefix, StringComparison.OrdinalIgnoreCase) &&
-                    Inspect(path.ToString()) is { } cooler) matches.Add(cooler);
+                if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) matches.Add(path.ToString());
                 remaining = remaining[(separator + 1)..];
             }
             return matches;
@@ -161,8 +203,7 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
 
     public async Task<string> CaptureAsync(CancellationToken stop)
     {
-        if (Identity is not { UsagePage: 0xFF00, Usage: 1, Input: > 0 and <= 1024 })
-            return "This HID collection has no supported input report.";
+        if (!Supported) return "HID input capture is unavailable for an unverified interface.";
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stop);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
 
@@ -187,17 +228,17 @@ internal sealed record HidCooler(HidIdentity Identity, string DevicePath)
             string.Join(Environment.NewLine, reports.Take(16).Select(report => $"+{report.Value} ms  {report.Key}"));
     }
 
-    private static HidCooler? Inspect(string path)
+    private static HidIdentity? Inspect(string path)
     {
         using var handle = CreateFile(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
         var attributes = new Attributes { Size = Marshal.SizeOf<Attributes>() };
         if (handle.IsInvalid || !HidD_GetAttributes(handle, ref attributes) ||
-            attributes.Vendor != 0x374A || attributes.Product != 0xB101 ||
             !HidD_GetPreparsedData(handle, out var data)) return null;
         try
         {
-            if (HidP_GetCaps(data, out var caps) != HidSuccess || caps is not { UsagePage: 0xFF00, Usage: 1 }) return null;
-            return new(new(attributes.Version, caps.UsagePage, caps.Usage, caps.Input, caps.Output, caps.Feature), path);
+            if (HidP_GetCaps(data, out var caps) != HidSuccess) return null;
+            return new(attributes.Vendor, attributes.Product, attributes.Version, caps.UsagePage, caps.Usage,
+                caps.Input, caps.Output, caps.Feature);
         }
         finally { HidD_FreePreparsedData(data); }
     }

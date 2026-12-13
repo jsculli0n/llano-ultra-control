@@ -56,21 +56,35 @@ public partial class MainWindow
     {
         bool applied = IsCoolingChoiceApplied;
         bool needsCpu = coolingMode != CoolingMode.Manual && !hasUsableCpuTemperature;
+        bool waiting = driveHardware && (!CanControlCooler || lastDecision.TargetRpm is null);
+        string selectionState = waiting ? "selected" : driveHardware ? "applied" : "previewing";
+        string profileState = waiting ? "Waiting" : driveHardware ? "In use" : "Preview";
         string choice = coolingMode == CoolingMode.Manual ? "manual speed" : coolingMode.ToString();
         StartControl.Content = applied
-            ? driveHardware ? $"{coolingMode} applied" : $"{coolingMode} previewing"
+            ? $"{coolingMode} {selectionState}"
             : CanControlCooler ? $"_Apply {choice}" : $"_Preview {choice}";
         StartControl.IsEnabled = !powerChanging && !applied && !needsCpu;
         CoolingCpuRequired.Visibility = VisibilityFor(needsCpu);
-        CoolingSensorHelp.Visibility = VisibilityFor(!simulate);
+        CoolingSensorHelp.Content = simulate ? "Show simulation _inputs" : "Check _Sensors";
         AppliedModeLabel.Text = controller.Enabled && runningProfile is { } profile
-            ? driveHardware ? $"In use: {profile.Name}" : $"Preview: {profile.Name}"
+            ? $"{profileState}: {profile.Name}"
             : "";
 
         bool customApplied = Navigation.SelectedItem == FanPage && IsCustomDraftApplied();
-        CustomStart.Content = customApplied ? driveHardware ? "Profile applied" : "Preview active" :
+        CustomStart.Content = customApplied ? $"Profile {selectionState}" :
             CanControlCooler ? "_Apply profile" : "_Preview profile";
         CustomStart.IsEnabled = !powerChanging && !customApplied;
+    }
+
+    private void OpenCoolingSensorHelp(object sender, RoutedEventArgs e)
+    {
+        if (simulate)
+        {
+            SimulationInputs.IsExpanded = true;
+            DemoSensorLoss.Focus();
+            DemoSensorLoss.BringIntoView();
+        }
+        else ShowSensors();
     }
 
     private void StartFan(object sender, RoutedEventArgs e)
@@ -92,30 +106,33 @@ public partial class MainWindow
             ResumeControl();
             string selectedProfile = ProfilesList.SelectedItem as string ?? settings.SelectedProfile;
             int manualRpm = (int)ManualSpeed.Value;
-            if (driveHardware && (settings.LastCoolingMode != activeCoolingMode || settings.ManualRpm != manualRpm ||
+            if (driveHardware && (custom || settings.LastCoolingMode != activeCoolingMode || settings.ManualRpm != manualRpm ||
                 settings.SelectedProfile != selectedProfile))
                 Persist(settings with
                 {
                     LastCoolingMode = activeCoolingMode,
+                    LastCustomProfile = custom ? next : null,
                     ManualRpm = manualRpm,
                     SelectedProfile = selectedProfile
                 });
         }
         catch (ArgumentException error) { ShowMessage(error.Message); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            ShowMessage($"Cooling is active. Couldn’t save the sign-in choice. {error.Message}");
-        }
     }
+
+    // Consumed synchronously by FanController.Update on the dispatcher.
+    private readonly Dictionary<string, Temperature> inputs = new(StringComparer.Ordinal);
 
     private IReadOnlyDictionary<string, Temperature> CurrentTemperatures(SensorReading? cpu, SensorReading? gpu)
     {
-        if (!controller.Enabled || runningProfile is not { Mode: not FanMode.Fixed } profile) return NoTemperatures;
+        inputs.Clear();
+        if (!controller.Enabled || runningProfile is not { Mode: not FanMode.Fixed } profile) return inputs;
         if (profile.Mode != FanMode.Automatic)
-            return temperatureSensors.Where(TemperatureIsFresh)
-                .ToDictionary(r => r.Id, r => new Temperature(r.Value!.Value, r.SampledAt));
+        {
+            foreach (var reading in temperatureSensors)
+                if (TemperatureIsFresh(reading)) inputs[reading.Id] = new(reading.Value!.Value, reading.SampledAt);
+            return inputs;
+        }
 
-        var inputs = new Dictionary<string, Temperature>(2);
         if (cpu is { Value: double cpuValue }) inputs[CoolingPresets.CpuInput] = new(cpuValue, cpu.SampledAt) { Source = cpu.Id };
         if (gpu is { Value: double gpuValue }) inputs[CoolingPresets.GpuInput] = new(gpuValue, gpu.SampledAt) { Source = gpu.Id };
         return inputs;

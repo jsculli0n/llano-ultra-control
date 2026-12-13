@@ -22,6 +22,8 @@ The dial displayed 800 and 1,200 RPM at levels 20 and 36. The mapping is `300 + 
 
 ## Verification
 
+The comparison in **Settings → Cooler & USB** lists newly arrived Windows HID interfaces by comparing two snapshots. It queries attributes and capabilities only for new paths. It does not issue feature requests or listen for input. Ordinary cooler polling continues independently. A single device can expose several collections, and a changed USB ID alone cannot establish the model. Keep new candidates outside the verified control list until the protocol and behaviour have been checked on that hardware.
+
 - Static inspection of the Llano installer identified its USB Center dependency. The publisher’s USB Center package supplied the command layout. [GamePP Lite package manifest](https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/g/GamePP/GamePPLite/6.1.176.725/GamePP.GamePPLite.installer.yaml)
 - On revision `1601`, a mode-preserving command toggled lighting while the dial owned the speed. Mode `1` took software control and raised the setting from 1,200 to 1,300 RPM. A subsequent mode-preserving command changed the software speed and brightness. The original settings were restored.
 - Moving the dial returned the report to `0x88`. The app stops writing when this occurs during software control. Pause and Exit stop software writes. The cooler holds its most recent speed setting until a new setting is applied.

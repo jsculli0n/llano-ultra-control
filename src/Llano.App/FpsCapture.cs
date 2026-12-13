@@ -66,10 +66,10 @@ internal sealed class FpsCapture(bool helperSession = false)
         });
     }
 
-    public void StopForExit()
+    public Task StopAsync()
     {
         SetEnabled(false);
-        worker.Wait(TimeSpan.FromSeconds(2));
+        return worker;
     }
 
     private async Task CaptureAsync(uint target, CancellationToken token)

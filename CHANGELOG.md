@@ -1,5 +1,30 @@
 # Release notes
 
+## 1.0.12
+
+- **Cooler not recognised?** Use **Settings → Cooler & USB → Start USB check** to compare HID interfaces before and after reconnecting the cooler. Copy the report to a GitHub compatibility issue. Unverified devices stay disabled for control.
+- The tray menu can show or hide desktop stats. On Sensors, use Ctrl+F to search and Esc to clear the search box.
+- History charts reuse their sample buffer. Background monitoring skips unused fields and can request temperature-only readings from the helper.
+- Delayed helper replies now count towards sensor age. The app rejects duplicate settings keys and preserves the unreadable file on the next save.
+- Smaller downloads keep the user guide and licences while leaving screenshots, developer documentation and debug symbols out of the packages.
+
+- Settings save in the background. Rapid edits share a pending save, and a failed save offers **Retry save** without discarding your changes.
+- Exit waits for pending preferences and asks before discarding changes if a save fails or takes too long.
+- The stats overlay samples the Windows CPU clock estimate in the background and uses less memory when looking up sensor readings.
+- Windows startup and telemetry setup run in the background. The dashboard stays responsive while Windows checks or updates its scheduled tasks.
+- Cooling, lighting and curve panels stack in narrow windows. Sensor filters wrap, and keyboard focus has a distinct outline.
+- Simulation skips live sensor polling. Background tabs do less display work, and normal exit lets FPS, sensor and history cleanup finish together.
+- Sign-in can resume the exact custom curve applied to the cooler, including unsaved edits. Startup settings show the chosen profile and, for fixed speeds, its RPM.
+- Cooling history supports keyboard inspection with the arrow keys, Home and End. The selected reading stays visible as new samples arrive.
+- The custom curve editor rechecks whether a draft is active when the draft or active profile changes.
+- Local app builds now include the same About documents as the packaged app.
+- Fixed incremental MSI builds reusing an earlier app when the publish folder or its contents changed.
+- Fixed automatic presets holding one speed step below their minimum after taking over from the dial.
+- Fixed future samples remaining in cooling history when the clock moves back immediately after the app starts.
+- The cooling dashboard shows when an active profile is waiting for the cooler or its inputs. Simulated CPU loss has a shortcut to the input controls.
+- The desktop overlay skips sensor lookups for hidden CPU usage, memory and GPU metrics.
+- Direct self-contained portable and installer builds now include the same runtime notices as the release packages.
+
 ## 1.0.11
 
 - USB diagnostics now distinguish an unverified HID layout, Windows errors, timeouts, and unexpected replies. The app requests cancellation when a feature transfer stalls.

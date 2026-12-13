@@ -7,14 +7,15 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
+using Llano.Core;
 
 namespace Llano.App;
 
 [Flags]
-internal enum TelemetryRequest : byte { None = 0, Cpu = 1, Fps = 2 }
+internal enum TelemetryRequest : byte { None = 0, Cpu = 1, Fps = 2, TemperaturesOnly = 4 }
 
 internal sealed record TelemetryReply(SensorReading[] Cpu, double? Fps, string? FpsStatus);
-internal sealed record TelemetryReading(TelemetryReply Reply, TimeSpan ReceivedAt);
+internal sealed record TelemetryReading(TelemetryReply Reply, TimeSpan RequestedAt, TimeSpan ReceivedAt);
 
 internal static class TelemetryPipe
 {
@@ -124,10 +125,13 @@ internal static class TelemetryHelper
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                 if (await pipe.ReadAsync(command, deadline.Token) == 0) break;
                 var request = (TelemetryRequest)command[0];
-                if (request == TelemetryRequest.None || (request & ~(TelemetryRequest.Cpu | TelemetryRequest.Fps)) != 0) break;
+                bool temperaturesOnly = request.HasFlag(TelemetryRequest.TemperaturesOnly);
+                if (request == TelemetryRequest.None || temperaturesOnly && !request.HasFlag(TelemetryRequest.Cpu) ||
+                    (request & ~(TelemetryRequest.Cpu | TelemetryRequest.Fps | TelemetryRequest.TemperaturesOnly)) != 0) break;
                 if (request.HasFlag(TelemetryRequest.Cpu) && monitor is null)
                 {
                     var reader = monitor = new SensorMonitor(clock);
+                    reader.SetDemand(false, !temperaturesOnly, StatsMetrics.None);
                     sensorStop = new();
                     var stop = sensorStop.Token;
                     sensorWorker = Task.Run(() => reader.RunAsync(stop, cpuOnly: true));
@@ -136,10 +140,13 @@ internal static class TelemetryHelper
                 {
                     await StopSensorsAsync();
                 }
+                else monitor?.SetDemand(false, !temperaturesOnly, StatsMetrics.None);
                 bool capture = request.HasFlag(TelemetryRequest.Fps);
                 fps.SetEnabled(capture);
                 TimeSpan now = clock.Elapsed;
-                var cpu = monitor?.Snapshot.Readings.Where(r => r.Component == Component.Cpu && r.Value.HasValue &&
+                var snapshot = monitor?.Snapshot;
+                var fields = temperaturesOnly ? snapshot?.TemperatureSensors : snapshot?.Readings;
+                var cpu = fields?.Where(r => r.Component == Component.Cpu && r.Value.HasValue &&
                     r.SampledAt <= now && now - r.SampledAt <= TimeSpan.FromSeconds(5))
                     .Take(TelemetryPipe.MaximumCpuReadings).Select(r => r with { SampledAt = now - r.SampledAt }).ToArray() ?? [];
                 await TelemetryPipe.WriteReplyAsync(pipe, new(cpu, capture ? fps.Read() : null, capture ? fps.Status : null), deadline.Token);
@@ -147,8 +154,7 @@ internal static class TelemetryHelper
         }
         finally
         {
-            fps.StopForExit();
-            await StopSensorsAsync();
+            await Task.WhenAll(fps.StopAsync(), StopSensorsAsync()).WaitAsync(TimeSpan.FromSeconds(3));
         }
 
         async Task StopSensorsAsync()
@@ -222,9 +228,11 @@ internal sealed class TelemetryClient(Stopwatch clock)
                     deadline.CancelAfter(TimeSpan.FromSeconds(5));
                     command[0] = (byte)Volatile.Read(ref requested);
                     if (command[0] == 0) break;
+                    // Bound the sample age conservatively even if the pipe or helper stalls.
+                    var requestedAt = clock.Elapsed;
                     await pipe.WriteAsync(command, deadline.Token);
                     var reply = await TelemetryPipe.ReadReplyAsync(pipe, deadline.Token);
-                    if (!stop.IsCancellationRequested) Volatile.Write(ref latest, new(reply, clock.Elapsed));
+                    if (!stop.IsCancellationRequested) Volatile.Write(ref latest, new(reply, requestedAt, clock.Elapsed));
                     await Task.Delay(1000, stop);
                 }
             }

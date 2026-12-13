@@ -14,6 +14,22 @@
     <PackageReference Include="WixToolset.UI.wixext" Version="6.0.2" />
     <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
   </ItemGroup>
+  <!-- WiX's previous bind inputs describe the last publish folder. Track this build's payload too. -->
+  <Target Name="TrackPublishedFiles" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(PublishDirectory)\LlanoUltraControl.exe')" Text="Missing published app in $(PublishDirectory)." />
+    <ItemGroup>
+      <PublishedFile Include="$(PublishDirectory)\**\*" />
+    </ItemGroup>
+    <GetFileHash Files="@(PublishedFile)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="HashedPublishedFile" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(IntermediateOutputPath)publish-inputs.txt"
+                      Lines="@(HashedPublishedFile->'%(FullPath)|%(FileHash)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Content Include="$(IntermediateOutputPath)publish-inputs.txt" />
+      <FileWrites Include="$(IntermediateOutputPath)publish-inputs.txt" />
+    </ItemGroup>
+  </Target>
   <Target Name="BuildLauncher" BeforeTargets="CoreCompile"
           Inputs="Launcher\build.ps1;Launcher\Launcher.c;Launcher\Launcher.rc;..\src\Llano.App\app.ico;..\src\Llano.App\app.manifest;..\tests\Launcher\Probe.c"
           Outputs="$(LauncherExe)">

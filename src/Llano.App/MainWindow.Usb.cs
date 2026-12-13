@@ -65,7 +65,9 @@ public partial class MainWindow
                 sensorValidAfter = clock.Elapsed;
                 controller.InvalidateConnection();
             }
-            cooler = devices.Count == 1 ? devices[0] : null;
+            var foundCooler = devices.Count == 1 ? devices[0] : null;
+            bool controlsChanged = cooler != foundCooler || coolerStatus != status || usbReadFailure != failure || overrideDetected;
+            cooler = foundCooler;
             coolerStatus = status;
             usbReadFailure = failure;
             if (status is not { Powered: true } || controlledDevice != cooler?.DevicePath) controlledDevice = null;
@@ -89,10 +91,12 @@ public partial class MainWindow
                 1 => cooler!.Identity.ToString(),
                 _ => $"Windows reports {devices.Count} matching HID interfaces. Connect one cooler for diagnostics."
             };
-            DeviceState.Text = devices.Count == 1 ? "V12 Ultra detected" : hidSummary;
+            DeviceState.Text = devices.Count != 1 ? hidSummary : cooler!.Identity.Verified
+                ? "V12 Ultra detected" : "Unverified HID revision or layout";
             HidDetails.Text = status is null ? $"{hidSummary}\n{failure}".TrimEnd() :
                 $"{hidSummary}\nReported setting {status.SettingRpm:N0} RPM  ·  {(status.SoftwareControl ? "Software control" : "Physical dial")}";
-            if (DashboardVisible) UpdateControlAvailability();
+            // The timer updates the controls each tick. Only a changed USB result needs a second update.
+            if (controlsChanged && DashboardVisible) UpdateControlAvailability();
         }
         catch (Exception error)
         {
@@ -124,11 +128,57 @@ public partial class MainWindow
             lightingInFlight = false;
             if (!closing)
             {
-                UpdateLightingActions();
+                if (lighting is not null && DashboardVisible && Navigation.SelectedItem == LightingPage) UpdateLightingActions();
                 if (lighting is not null && driveHardware && controller.Enabled && IsCurrent() && !powerChanging)
                     Refresh();
             }
         }
+    }
+
+    private HashSet<string>? usbBaseline;
+
+    private async void CompareUsbConnections(object sender, RoutedEventArgs e)
+    {
+        CompareUsb.IsEnabled = ResetUsb.IsEnabled = false;
+        CopyUsb.Visibility = UsbReport.Visibility = Visibility.Collapsed;
+        UsbCheckStatus.Text = "Checking HID interfaces…";
+        try
+        {
+            if (usbBaseline is not { } before)
+            {
+                usbBaseline = await Task.Run(HidCooler.SnapshotPaths);
+                ResetUsb.Visibility = Visibility.Visible;
+                CompareUsb.Content = "Check connected cooler";
+                UsbCheckStatus.Text = "Reconnect only the cooler’s USB data cable. Wait a few seconds, then select Check connected cooler.";
+                return;
+            }
+            string result = await Task.Run(() => HidCooler.CompareConnections(before));
+            UsbReport.Text = $"Llano Ultra Control {ReleaseVersion} · USB comparison\n{result}";
+            CopyUsb.Visibility = UsbReport.Visibility = Visibility.Visible;
+            UsbCheckStatus.Text = "Other devices connected during the check may appear too. Review the report before sharing. Unverified interfaces cannot be controlled.";
+            CompareUsb.Content = "Check again";
+        }
+        catch (IOException error) { UsbCheckStatus.Text = error.Message; }
+        finally { CompareUsb.IsEnabled = ResetUsb.IsEnabled = true; }
+    }
+
+    private void ResetUsbCheck(object sender, RoutedEventArgs e)
+    {
+        usbBaseline = null;
+        CompareUsb.Content = "Start USB check";
+        ResetUsb.Visibility = CopyUsb.Visibility = UsbReport.Visibility = Visibility.Collapsed;
+        UsbReport.Clear();
+        UsbCheckStatus.Text = "Disconnect the cooler’s USB data cable before starting again.";
+    }
+
+    private void CopyUsbReport(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(UsbReport.Text);
+            UsbCheckStatus.Text = "USB report copied. Include the model printed on the cooler when reporting an issue.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException) { UsbCheckStatus.Text = "Clipboard busy. Try copying again."; }
     }
 
     private async void CaptureInput(object sender, RoutedEventArgs e)

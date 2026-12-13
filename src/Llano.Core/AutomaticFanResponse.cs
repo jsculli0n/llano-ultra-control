@@ -55,7 +55,7 @@ internal sealed class AutomaticFanResponse(SpeedLimits limits)
             demand = Math.Max(demand, Demand(cpu?.Celsius, gpu?.Celsius));
 
         int band = 2 * limits.Step;
-        if (demand >= previous + band || (demand > previous && (hot || demand == maximum)))
+        if (previous < minimum || demand >= previous + band || (demand > previous && (hot || demand == maximum)))
         {
             fallingSince = null;
             risingSince ??= now;

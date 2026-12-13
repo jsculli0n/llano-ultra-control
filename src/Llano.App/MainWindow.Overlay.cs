@@ -38,7 +38,33 @@ public partial class MainWindow
         OverlayFollowTheme.IsChecked = options.FollowTheme;
         OverlayBorder.IsChecked = options.ShowBorder;
         foreach (var (metric, choice) in overlayChoices) choice.IsChecked = options.Metrics.HasFlag(metric);
+        UpdateOverlayStatus(options);
         loadingOverlay = false;
+    }
+
+    private void UpdateOverlayStatus(StatsOverlaySettings options)
+    {
+        bool empty = options.Metrics == StatsMetrics.None;
+        overlayMenu.Text = empty ? "Choose desktop stats…" : options.Enabled ? "Hide desktop stats" : "Show desktop stats";
+        OverlayStatus.Text = options.Enabled && empty ? "Select at least one reading to show." : "";
+    }
+
+    private void ToggleOverlayFromTray()
+    {
+        if (closing || exitRequested) return;
+        var options = settings.StatsOverlay;
+        if (options.Metrics == StatsMetrics.None)
+        {
+            ShowDashboard();
+            Navigation.SelectedItem = SettingsPage;
+            SettingsSections.SelectedIndex = 3;
+            OverlayEnabled.Focus();
+            OverlayEnabled.BringIntoView();
+            return;
+        }
+        Persist(settings with { StatsOverlay = options with { Enabled = !options.Enabled } });
+        SetOverlayPreferences();
+        Refresh();
     }
 
     private void SaveOverlay(object sender, RoutedEventArgs e)
@@ -47,25 +73,18 @@ public partial class MainWindow
         StatsMetrics metrics = StatsMetrics.None;
         foreach (var (metric, choice) in overlayChoices)
             if (choice.IsChecked == true) metrics |= metric;
-        try
+        var options = new StatsOverlaySettings
         {
-            var options = new StatsOverlaySettings
-            {
-                Enabled = OverlayEnabled.IsChecked == true, Metrics = metrics,
-                Position = (StatsPosition)OverlayPosition.SelectedIndex, Size = (StatsSize)OverlaySize.SelectedIndex,
-                Vertical = OverlayLayout.SelectedIndex == 1,
-                FollowTheme = OverlayFollowTheme.IsChecked == true, ShowBorder = OverlayBorder.IsChecked == true,
-                BackgroundOpacity = OverlayOpacity.SelectedItem is int opacity ? opacity : settings.StatsOverlay.BackgroundOpacity
-            };
-            Persist(settings with { StatsOverlay = options });
-            OverlayStatus.Text = options.Enabled && metrics == StatsMetrics.None ? "Select at least one reading to show." : "";
-            Refresh();
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            SetOverlayPreferences();
-            OverlayStatus.Text = "Couldn’t save the overlay. " + error.Message;
-        }
+            Enabled = OverlayEnabled.IsChecked == true, Metrics = metrics,
+            Position = (StatsPosition)OverlayPosition.SelectedIndex, Size = (StatsSize)OverlaySize.SelectedIndex,
+            Vertical = OverlayLayout.SelectedIndex == 1,
+            FollowTheme = OverlayFollowTheme.IsChecked == true, ShowBorder = OverlayBorder.IsChecked == true,
+            BackgroundOpacity = OverlayOpacity.SelectedItem is int opacity ? opacity : settings.StatsOverlay.BackgroundOpacity
+        };
+        if (options == settings.StatsOverlay || !options.IsValid()) return;
+        Persist(settings with { StatsOverlay = options });
+        UpdateOverlayStatus(options);
+        Refresh();
     }
 
     private void UpdateStatsOverlay(int? rpm, SensorReading? cpu, SensorReading? gpu)
@@ -75,10 +94,10 @@ public partial class MainWindow
         bool showCpuClock = options.Enabled && options.Metrics.HasFlag(StatsMetrics.CpuClock);
         double? hardwareCpuClock = showCpuClock ? ReadHardwareCpuClock(readings) : null;
         bool estimateCpuClock = showCpuClock && !simulate && hardwareCpuClock is null;
-        if (!estimateCpuClock) windowsCpuClock.Stop();
+        if (!estimateCpuClock) _ = windowsCpuClock.StopAsync();
         fpsCapture.SetEnabled(captureFps && !UseTelemetryHelper);
         var helper = UseTelemetryHelper ? telemetry.Snapshot?.Reply : null;
-        if (DashboardVisible)
+        if (DashboardVisible && Navigation.SelectedItem == SettingsPage)
             FpsStatus.Text = !captureFps ? "" : UseTelemetryHelper ? helper?.FpsStatus ?? telemetry.Status ?? "Starting the telemetry helper…" :
                 fpsCapture.Status ?? "FPS follows the foreground app.";
         if (!options.Enabled || options.Metrics == StatsMetrics.None)
@@ -93,32 +112,60 @@ public partial class MainWindow
         statsOverlay.SetReading(StatsMetrics.CpuTemperature, cpu?.Value);
         statsOverlay.SetReading(StatsMetrics.GpuTemperature, gpu?.Value);
 
-        var gpuUsage = Find(Component.Gpu, "%", "GPU Core", gpu?.Hardware);
-        string? gpuHardware = gpu?.Hardware ?? gpuUsage?.Hardware;
-        statsOverlay.SetReading(StatsMetrics.CpuUsage, Find(Component.Cpu, "%", "CPU Total", cpu?.Hardware)?.Value);
-        statsOverlay.SetReading(StatsMetrics.GpuUsage, gpuUsage?.Value);
-        statsOverlay.SetReading(StatsMetrics.MemoryUsage, Find(Component.Memory, "%", "Memory")?.Value);
+        if (options.Metrics.HasFlag(StatsMetrics.CpuUsage))
+            statsOverlay.SetReading(StatsMetrics.CpuUsage, Find(Component.Cpu, "%", "CPU Total", cpu?.Hardware)?.Value);
+        if (options.Metrics.HasFlag(StatsMetrics.MemoryUsage))
+            statsOverlay.SetReading(StatsMetrics.MemoryUsage, Find(Component.Memory, "%", "Memory")?.Value);
+        bool showGpuClock = options.Metrics.HasFlag(StatsMetrics.GpuClock);
+        if (showGpuClock || options.Metrics.HasFlag(StatsMetrics.GpuUsage))
+        {
+            var gpuUsage = Find(Component.Gpu, "%", "GPU Core", gpu?.Hardware);
+            statsOverlay.SetReading(StatsMetrics.GpuUsage, gpuUsage?.Value);
+            if (showGpuClock)
+                statsOverlay.SetReading(StatsMetrics.GpuClock, Find(Component.Gpu, "MHz", "GPU Core", gpu?.Hardware ?? gpuUsage?.Hardware)?.Value / 1000);
+        }
         if (showCpuClock)
         {
             double? cpuClock = estimateCpuClock ? windowsCpuClock.ReadMhz() : hardwareCpuClock;
             statsOverlay.SetReading(StatsMetrics.CpuClock, cpuClock / 1000, estimated: estimateCpuClock);
         }
-        statsOverlay.SetReading(StatsMetrics.GpuClock, Find(Component.Gpu, "MHz", "GPU Core", gpuHardware)?.Value / 1000);
         if (!statsOverlay.IsVisible) statsOverlay.Show();
         statsOverlay.Position();
 
-        SensorReading? Find(Component kind, string unit, string name, string? hardware = null) =>
-            readings.Where(r => r.Component == kind && r.Unit == unit && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase) &&
-                r.Value.HasValue && IsFresh(r) && (hardware is null || r.Hardware == hardware))
-                .OrderBy(r => kind == Component.Gpu ? GraphicsPriority(r) : 0).FirstOrDefault();
+        SensorReading? Find(Component kind, string unit, string name, string? hardware = null)
+        {
+            SensorReading? best = null;
+            int priority = int.MaxValue;
+            foreach (var reading in readings)
+            {
+                if (reading.Component != kind || reading.Unit != unit || !reading.Value.HasValue ||
+                    !reading.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+                    hardware is not null && reading.Hardware != hardware || !IsFresh(reading)) continue;
+                int rank = kind == Component.Gpu ? GraphicsPriority(reading) : 0;
+                if (rank == 0) return reading;
+                if (rank >= priority) continue;
+                priority = rank;
+                best = reading;
+            }
+            return best;
+        }
     }
 
-    private double? ReadHardwareCpuClock(IEnumerable<SensorReading> sensors)
+    private double? ReadHardwareCpuClock(SensorReading[] sensors)
     {
-        var clocks = sensors.Where(r => r.Component == Component.Cpu && r.Unit == "MHz" && r.Value > 0 && IsFresh(r));
-        double? average = clocks.FirstOrDefault(r => r.Name.Equals("Core Average", StringComparison.OrdinalIgnoreCase) ||
-            r.Name.Equals("Average Core Clock", StringComparison.OrdinalIgnoreCase))?.Value;
-        return average ?? clocks.Where(r => r.Name.StartsWith("CPU Core", StringComparison.OrdinalIgnoreCase) ||
-            r.Name.StartsWith("Core #", StringComparison.OrdinalIgnoreCase)).Average(r => r.Value);
+        double total = 0;
+        int count = 0;
+        foreach (var reading in sensors)
+        {
+            if (reading.Component != Component.Cpu || reading.Unit != "MHz" ||
+                reading.Value is not > 0 || !IsFresh(reading)) continue;
+            if (reading.Name.Equals("Core Average", StringComparison.OrdinalIgnoreCase) ||
+                reading.Name.Equals("Average Core Clock", StringComparison.OrdinalIgnoreCase)) return reading.Value;
+            if (!reading.Name.StartsWith("CPU Core", StringComparison.OrdinalIgnoreCase) &&
+                !reading.Name.StartsWith("Core #", StringComparison.OrdinalIgnoreCase)) continue;
+            total += reading.Value.Value;
+            count++;
+        }
+        return count == 0 ? null : total / count;
     }
 }

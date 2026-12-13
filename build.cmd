@@ -54,15 +54,7 @@ exit /b 0
 :publish
 "%DOTNET_EXE%" publish "%APP_PROJECT%" -c Release -r win-x64 --self-contained %LLANO_SELF_CONTAINED% --no-restore -o "%LLANO_PUBLISH_DIR%" || goto failure
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%CD%\package-presentmon.ps1" "%LLANO_PUBLISH_DIR%" || goto failure
-copy /y LICENSE "%LLANO_PUBLISH_DIR%\LICENSE" >nul || goto failure
-copy /y THIRD-PARTY-NOTICES.md "%LLANO_PUBLISH_DIR%\THIRD-PARTY-NOTICES.md" >nul || goto failure
-copy /y README.md "%LLANO_PUBLISH_DIR%\README.md" >nul || goto failure
-copy /y CHANGELOG.md "%LLANO_PUBLISH_DIR%\CHANGELOG.md" >nul || goto failure
-if not exist "%LLANO_PUBLISH_DIR%\docs" mkdir "%LLANO_PUBLISH_DIR%\docs" || goto failure
-copy /y docs\*.md "%LLANO_PUBLISH_DIR%\docs\" >nul || goto failure
-if not exist "%LLANO_PUBLISH_DIR%\docs\images" mkdir "%LLANO_PUBLISH_DIR%\docs\images" || goto failure
-copy /y docs\images\*.png "%LLANO_PUBLISH_DIR%\docs\images\" >nul || goto failure
-copy /y "%NUGET_PACKAGES%\hidsharp\2.6.4\LICENSE.txt" "%LLANO_PUBLISH_DIR%\HidSharp-LICENSE.txt" >nul || goto failure
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%CD%\package-notices.ps1" "%LLANO_PUBLISH_DIR%" "%LLANO_SELF_CONTAINED%" || goto failure
 if /i "%~1"=="--installer" (
     "%DOTNET_EXE%" build "%MSI_PROJECT%" -c Release --no-restore -o artifacts "-p:PublishDirectory=%LLANO_PUBLISH_DIR%" || goto failure
 )

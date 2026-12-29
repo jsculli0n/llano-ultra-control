@@ -31,12 +31,12 @@ internal sealed class SensorMonitor
 
     public SensorMonitor(Stopwatch clock) => this.clock = clock;
 
-    public void SetDemand(bool detailed, bool allFields, StatsMetrics overlay, bool enabled = true)
+    public void SetDemand(bool detailed, bool allFields, StatsMetrics overlay, bool enabled = true, bool idle = false)
     {
         if (!enabled) demand = null;
         else if (demand is not { } current || current.ExtendedHardware != detailed ||
-            current.AllFields != allFields || current.Overlay != overlay)
-            demand = new(detailed, allFields, overlay);
+            current.AllFields != allFields || current.Overlay != overlay || current.Idle != idle)
+            demand = new(detailed, allFields, overlay, idle);
     }
 
     public async Task RunAsync(CancellationToken stop, bool cpuOnly = false)
@@ -48,6 +48,7 @@ internal sealed class SensorMonitor
         };
         bool opened = false;
         bool attemptedOpen = false;
+        TimeSpan? lastSample = null;
 
         try
         {
@@ -58,8 +59,11 @@ internal sealed class SensorMonitor
                 if (demand is not { } requested)
                 {
                     Volatile.Write(ref snapshot, SensorSnapshot.Empty);
+                    lastSample = null;
                     continue;
                 }
+                // Keep the one-second timer so a change in demand is picked up promptly.
+                if (!requested.IsDue(clock.Elapsed, lastSample)) continue;
                 if (!attemptedOpen)
                 {
                     attemptedOpen = true;
@@ -71,6 +75,7 @@ internal sealed class SensorMonitor
                 }
                 var readings = new List<SensorReading>();
                 var sampledAt = clock.Elapsed;
+                lastSample = sampledAt;
                 if (opened)
                 {
                     try
@@ -100,7 +105,10 @@ internal sealed class SensorMonitor
                         Debug.WriteLine(e);
                     }
                 }
-                bool shared = !cpuOnly && HwinfoTemperatures.TryRead(readings, clock.Elapsed);
+                bool shared = false;
+                // One malformed shared-memory update must not end the sensor worker.
+                try { shared = !cpuOnly && HwinfoTemperatures.TryRead(readings, clock.Elapsed); }
+                catch (Exception e) { Debug.WriteLine(e); }
                 var unique = readings.DistinctBy(reading => reading.Id)
                     .OrderBy(reading => reading.Component).ThenBy(reading => reading.Hardware)
                     .ThenBy(reading => reading.Name).ToArray();

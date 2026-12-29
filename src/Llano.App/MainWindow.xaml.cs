@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private static readonly SpeedLimits CoolerLimits = V12UltraStatus.SpeedRange;
     private static readonly IReadOnlyDictionary<string, Temperature> NoTemperatures =
         new Dictionary<string, Temperature>();
+    private static readonly TimeSpan SuspendGap = TimeSpan.FromSeconds(10);
     private const string DemoCpuId = "demo:cpu";
     private const string DemoGpuId = "demo:gpu";
 
@@ -35,6 +36,7 @@ public partial class MainWindow : Window
     private readonly Forms.ToolStripMenuItem pauseMenu;
     private readonly Forms.ToolStripMenuItem resumeMenu;
     private readonly Forms.ToolStripMenuItem overlayMenu;
+    private readonly Dictionary<CoolingMode, Forms.ToolStripMenuItem> modeMenus = new();
     private AppSettings settings;
     private FanProfile? runningProfile;
     private CoolingMode? activeCoolingMode;
@@ -79,6 +81,14 @@ public partial class MainWindow : Window
         menu.Items.Add("Open", null, (_, _) => ShowDashboard());
         pauseMenu = new("Pause fan control", null, (_, _) => PauseControl());
         resumeMenu = new("Resume fan control", null, (_, _) => ResumeControl());
+        var modes = new Forms.ToolStripMenuItem("Cooling mode");
+        foreach (var mode in Enum.GetValues<CoolingMode>())
+        {
+            var item = new Forms.ToolStripMenuItem(mode.ToString(), null, (_, _) => ApplyModeFromTray(mode));
+            modeMenus.Add(mode, item);
+            modes.DropDownItems.Add(item);
+        }
+        menu.Items.Add(modes);
         menu.Items.Add(pauseMenu);
         menu.Items.Add(resumeMenu);
         overlayMenu = new("Show desktop stats", null, (_, _) => ToggleOverlayFromTray());
@@ -114,6 +124,7 @@ public partial class MainWindow : Window
             ArrangeCards(CurveEditorCard, ProfileSettingsCard, compact);
         };
         tray.DoubleClick += (_, _) => ShowDashboard();
+        tray.BalloonTipClicked += (_, _) => ShowDashboard();
         IsVisibleChanged += (_, _) => UpdateVisiblePage();
         StateChanged += (_, _) =>
         {
@@ -160,6 +171,8 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         if (closing) return;
+        // Modern Standby can suspend the app without a power event. Old samples then look like a lost sensor.
+        if (clock.Elapsed - readingTime > SuspendGap && readingTime > TimeSpan.Zero) ResetAfterSuspend();
         UpdateSensorDemand();
         var live = monitor.Snapshot;
         TimeSpan now = clock.Elapsed;
@@ -231,6 +244,7 @@ public partial class MainWindow : Window
         if (DashboardVisible) UpdateFanDashboard(decision);
         pauseMenu.Enabled = controller.Enabled;
         resumeMenu.Enabled = !controller.Enabled && runningProfile is not null;
+        foreach (var (mode, item) in modeMenus) item.Checked = controller.Enabled && activeCoolingMode == mode;
         string trayText = decision.State == FanState.SensorFallback ? "Llano Ultra Control · Sensor unavailable" :
             controller.Enabled && decision.TargetRpm is int target ? $"Llano Ultra Control · {target:N0} RPM" : "Llano Ultra Control";
         if (tray.Text != trayText) tray.Text = trayText;
@@ -265,7 +279,8 @@ public partial class MainWindow : Window
                 !id.StartsWith("hwinfo:", StringComparison.Ordinal) && id is not (DemoCpuId or DemoGpuId));
         var overlay = settings.StatsOverlay;
         monitor.SetDemand(detailed, DashboardVisible && Navigation.SelectedItem == SensorsPage,
-            overlay.Enabled ? overlay.Metrics : StatsMetrics.None, enabled: !simulate);
+            overlay.Enabled ? overlay.Metrics : StatsMetrics.None, enabled: !simulate,
+            idle: !DashboardVisible && !controller.Enabled && !overlay.Enabled);
     }
 
     private void UpdateFanDashboard(FanDecision decision)
@@ -324,6 +339,7 @@ public partial class MainWindow : Window
         if (runningProfile is null) return;
         Interlocked.Increment(ref controlGeneration);
         controlledDevice = null;
+        fanWrites.Reset();
         controller.Start(runningProfile);
         message = null;
         Refresh();
@@ -471,13 +487,24 @@ public partial class MainWindow : Window
         if (e.Mode != PowerModes.Resume) return;
         _ = Dispatcher.InvokeAsync(() =>
         {
-            Interlocked.Increment(ref controlGeneration);
-            controlledDevice = null;
-            sensorValidAfter = clock.Elapsed;
-            controller.InvalidateConnection();
-            _ = windowsCpuClock.StopAsync();
+            if (closing) return;
+            ResetAfterSuspend();
             Refresh();
         });
+    }
+
+    private void ResetAfterSuspend()
+    {
+        Interlocked.Increment(ref controlGeneration);
+        controlledDevice = null;
+        readingTime = sensorValidAfter = clock.Elapsed;
+        controller.InvalidateConnection();
+        _ = windowsCpuClock.StopAsync();
+    }
+
+    private void NotifyWhenHidden(string text)
+    {
+        if (!DashboardVisible && !closing) tray.ShowBalloonTip(10000, "Llano Ultra Control", text, Forms.ToolTipIcon.Warning);
     }
 
     private void ShowMessage(string text) => Footer.Text = message = text;

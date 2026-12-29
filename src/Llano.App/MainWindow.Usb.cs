@@ -6,6 +6,9 @@ namespace Llano.App;
 
 public partial class MainWindow
 {
+    private const string RetryingWrite = "The cooler didn’t confirm the new speed. Retrying…";
+    private readonly WriteRetry fanWrites = new(maximumFailures: 3);
+
     private async Task ScanCoolerAsync(int? rpm)
     {
         scanning = true;
@@ -84,7 +87,14 @@ public partial class MainWindow
             }
             else if (lighting is not null && IsCurrent()) ShowMessage("The cooler was unavailable. Apply the lighting settings again.");
             if (IsCurrent() && rpm.HasValue && status is { SoftwareControl: true } && cooler?.DevicePath == expected)
+            {
                 controlledDevice = cooler?.DevicePath;
+                if (status.SettingRpm == rpm)
+                {
+                    fanWrites.Reset();
+                    if (message == RetryingWrite) ShowMessage("");
+                }
+            }
             hidSummary = devices.Count switch
             {
                 0 => "V12 Ultra USB device unavailable. Check power and the USB data cable.",
@@ -109,7 +119,17 @@ public partial class MainWindow
                     usbReadFailure = error.Message;
                     HidDetails.Text = $"{hidSummary}\n{usbReadFailure}";
                 }
-                if (rpm.HasValue) PauseControl();
+                if (rpm.HasValue)
+                {
+                    // The next poll compares the reported speed with the target and writes again if needed.
+                    if (!fanWrites.Fail())
+                    {
+                        ShowMessage(RetryingWrite);
+                        return;
+                    }
+                    PauseControl();
+                    NotifyWhenHidden("Cooling is paused because the cooler stopped accepting speed changes. Open the app to resume.");
+                }
                 ShowMessage($"Couldn’t apply the cooler settings. {error.Message}");
                 return;
             }
@@ -208,6 +228,9 @@ public partial class MainWindow
         {
             string historyStatus = historySaveFailed ? "\nCooling history could not be saved. Check disk space and app data permissions." :
                 historyReadFailed ? "\nCooling history could not be opened. Check app data permissions." : "";
+            string crash = Path.Combine(AppDataFiles.DirectoryPath, AppDataFiles.CrashReportName);
+            if (File.Exists(crash))
+                historyStatus += $"\nThe app closed unexpectedly on {File.GetLastWriteTime(crash):g}. Details are in %LOCALAPPDATA%\\LlanoUltraControl\\{AppDataFiles.CrashReportName}.";
             Clipboard.SetText($"Llano Ultra Control {ReleaseVersion}\n{HidDetails.Text}\n{SensorSource.Text}{historyStatus}\n{CaptureLog.Text}".TrimEnd());
             ShowMessage("Copied USB and sensor diagnostics.");
         }

@@ -32,6 +32,8 @@ public partial class App : Application
             return;
         }
 
+        // The elevated helper returned above. It must never write to a folder that a standard user controls.
+        AppDomain.CurrentDomain.UnhandledException += (_, crash) => SaveCrashReport(crash.ExceptionObject);
         using var identity = WindowsIdentity.GetCurrent();
         string userSid = identity.User!.Value;
         bool trayLaunch = e.Args.Contains("--tray");
@@ -73,6 +75,17 @@ public partial class App : Application
             (_, _) => Dispatcher.InvokeAsync(window.ShowDashboard), null, Timeout.Infinite, executeOnlyOnce: false);
         if (showSensors) window.ShowSensors();
         if (!trayLaunch) window.Show();
+    }
+
+    private static void SaveCrashReport(object error)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppDataFiles.DirectoryPath);
+            File.WriteAllText(Path.Combine(AppDataFiles.DirectoryPath, AppDataFiles.CrashReportName),
+                $"Llano Ultra Control {Llano.App.MainWindow.ReleaseVersion}\n{Environment.OSVersion}\n{DateTimeOffset.UtcNow:u}\n\n{error}\n");
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { Debug.WriteLine(failure); }
     }
 
     private async void RunTelemetryHelper()

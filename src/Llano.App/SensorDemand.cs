@@ -6,8 +6,14 @@ internal enum Component { Cpu, Gpu, Memory, Motherboard, Storage }
 
 // Hardware selection and displayed fields are independent. A custom curve can
 // require storage temperatures without needing every disk counter.
-internal sealed record SensorDemand(bool ExtendedHardware, bool AllFields, StatsMetrics Overlay)
+internal sealed record SensorDemand(bool ExtendedHardware, bool AllFields, StatsMetrics Overlay, bool Idle = false)
 {
+    // Readings stay valid for five seconds, so idle samples remain usable when cooling or the dashboard starts.
+    private static readonly TimeSpan IdleInterval = TimeSpan.FromSeconds(2.5);
+
+    public bool IsDue(TimeSpan now, TimeSpan? lastSample) =>
+        !Idle || lastSample is not { } last || now - last >= IdleInterval;
+
     public bool NeedsMemory => ExtendedHardware || Overlay.HasFlag(StatsMetrics.MemoryUsage);
 
     public bool Includes(Component component, string unit) => AllFields || unit == "°C" ||

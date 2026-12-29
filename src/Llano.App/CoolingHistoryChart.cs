@@ -14,7 +14,9 @@ public sealed class CoolingHistoryChart : FrameworkElement
     private static readonly Pen CpuLine = Line(Color.FromRgb(255, 176, 106));
     private static readonly Pen GpuLine = Line(Color.FromRgb(132, 169, 255));
     private static readonly TimeSpan Gap = TimeSpan.FromSeconds(24);
+    private static readonly Typeface LabelFace = new("Segoe UI");
     private readonly List<CoolingSample> samples = [];
+    private readonly List<ChartPoint> run = [];
     private DateTimeOffset end = DateTimeOffset.UtcNow;
     private TimeSpan range = TimeSpan.FromMinutes(5);
     private Point? pointer;
@@ -176,6 +178,7 @@ public sealed class CoolingHistoryChart : FrameworkElement
             var path = new StreamGeometry();
             using (var segment = path.Open())
             {
+                run.Clear();
                 CoolingSample? previous = null;
                 foreach (var sample in samples)
                 {
@@ -183,24 +186,35 @@ public sealed class CoolingHistoryChart : FrameworkElement
                     double age = (end - sample.At).TotalSeconds;
                     var point = new Point(area.Right - area.Width * age / range.TotalSeconds,
                         area.Bottom - Math.Clamp(data / maximum, 0, 1) * area.Height);
-                    if (previous is { } prior && sample.At - prior.At <= Gap)
-                        segment.LineTo(point, true, false);
-                    else
+                    if (previous is not { } prior || sample.At - prior.At > Gap)
                     {
-                        segment.BeginFigure(point, false, false);
+                        AddRun(segment);
                         drawing.DrawEllipse(pen.Brush, null, point, 1.6, 1.6);
                     }
+                    run.Add(new(point.X, point.Y));
                     previous = sample;
                 }
+                AddRun(segment);
             }
             path.Freeze();
             drawing.DrawGeometry(null, pen, path);
+        }
+
+        void AddRun(StreamGeometryContext segment)
+        {
+            if (run.Count == 0) return;
+            // A day holds many samples per pixel. Draw only the ones that change the line.
+            var points = CollectionsMarshal.AsSpan(run);
+            points = points[..ChartReduction.Reduce(points, columnWidth: 1)];
+            segment.BeginFigure(new(points[0].X, points[0].Y), false, false);
+            foreach (var point in points[1..]) segment.LineTo(new(point.X, point.Y), true, false);
+            run.Clear();
         }
     }
 
     private void Label(DrawingContext drawing, string text, Point at, Brush brush) =>
         drawing.DrawText(new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface("Segoe UI"), 11, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip), at);
+            LabelFace, 11, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip), at);
 
     private static string Format(float? number, string unit) => number is { } value ? $"{value:0.#} {unit}" : "—";
 

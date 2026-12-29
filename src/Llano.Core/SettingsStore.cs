@@ -20,13 +20,26 @@ public sealed record AppSettings
     public Lighting? LastLighting { get; init; }
     public LightingPreset[] LightingPresets { get; init; } = [];
     public StatsOverlaySettings StatsOverlay { get; init; } = new();
+    public AppRule[] AppRules { get; init; } = [];
+    public CoolingChoice? BatteryChoice { get; init; }
+    public NoiseLimitSettings NoiseLimit { get; init; } = new();
+    public TemperatureAlertSettings TemperatureAlert { get; init; } = new();
+    public ExitSettings OnExit { get; init; } = new();
+    public Shortcut[] Shortcuts { get; init; } = [];
+    public bool LightingFollowsTemperature { get; init; }
+    public bool CheckForUpdates { get; init; } = true;
+    public DateTimeOffset? LastUpdateCheck { get; init; }
+    public string? NotifiedVersion { get; init; }
 
     public FanProfile GetSignInProfile() => LastCoolingMode is { } mode
         ? CoolingPresets.Create(mode, ManualRpm)
         : LastCustomProfile ?? Profiles.First(p => p.Name == SelectedProfile);
 }
 
-public sealed record LightingPreset(string Name, Lighting Lighting);
+public sealed record LightingPreset(string Name, Lighting Lighting)
+{
+    public bool IsValid() => !string.IsNullOrWhiteSpace(Name) && Name.Length <= 32 && Lighting?.IsValid() == true;
+}
 
 public sealed class SettingsStore(string path, SpeedLimits limits)
 {
@@ -108,9 +121,14 @@ public sealed class SettingsStore(string path, SpeedLimits limits)
             settings.ManualRpm < limits.Minimum || settings.ManualRpm > limits.Maximum ||
             settings.LastLighting?.IsValid() == false ||
             settings.LightingPresets is null ||
-            settings.LightingPresets.Any(p => p is null || string.IsNullOrWhiteSpace(p.Name) ||
-                p.Name.Length > 32 || p.Lighting?.IsValid() != true) ||
-            settings.LightingPresets.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != settings.LightingPresets.Length)
+            settings.LightingPresets.Any(p => p?.IsValid() != true) ||
+            settings.LightingPresets.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != settings.LightingPresets.Length ||
+            settings.AppRules is not { Length: <= AppRule.Maximum } || settings.AppRules.Any(rule => rule?.IsValid() != true) ||
+            settings.AppRules.Select(rule => rule.Program).Distinct(StringComparer.OrdinalIgnoreCase).Count() != settings.AppRules.Length ||
+            settings.BatteryChoice?.IsValid() == false || settings.NoiseLimit?.IsValid(limits) != true ||
+            settings.TemperatureAlert?.IsValid() != true || settings.OnExit?.IsValid(limits) != true ||
+            settings.Shortcuts is null || settings.Shortcuts.Any(shortcut => shortcut?.IsValid() != true) ||
+            settings.Shortcuts.Select(shortcut => shortcut.Action).Distinct().Count() != settings.Shortcuts.Length)
             throw new InvalidDataException("The settings version or profile data is invalid.");
     }
 }

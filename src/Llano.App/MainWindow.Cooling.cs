@@ -85,7 +85,7 @@ public partial class MainWindow
         CoolingCpuRequired.Visibility = VisibilityFor(needsCpu);
         CoolingSensorHelp.Content = simulate ? "Show simulation _inputs" : "Check _Sensors";
         AppliedModeLabel.Text = controller.Enabled && runningProfile is { } profile
-            ? $"{profileState}: {profile.Name}"
+            ? $"{profileState}: {profile.Name}{AutomationReason}"
             : "";
 
         bool customApplied = Navigation.SelectedItem == FanPage && IsCustomDraftApplied();
@@ -118,24 +118,29 @@ public partial class MainWindow
                 ShowMessage("Automatic cooling needs a CPU temperature. Check Sensors or choose Manual.");
                 return;
             }
-            bool hardware = CanControlCooler;
-            runningProfile = next;
-            activeCoolingMode = custom ? null : coolingMode;
-            driveHardware = hardware;
-            ResumeControl();
-            string selectedProfile = ProfilesList.SelectedItem as string ?? settings.SelectedProfile;
-            int manualRpm = (int)ManualSpeed.Value;
-            if (driveHardware && (custom || settings.LastCoolingMode != activeCoolingMode || settings.ManualRpm != manualRpm ||
-                settings.SelectedProfile != selectedProfile))
-                Persist(settings with
-                {
-                    LastCoolingMode = activeCoolingMode,
-                    LastCustomProfile = custom ? next : null,
-                    ManualRpm = manualRpm,
-                    SelectedProfile = selectedProfile
-                });
+            StartCooling(next, custom ? null : coolingMode, ProfilesList.SelectedItem as string ?? settings.SelectedProfile);
         }
         catch (ArgumentException error) { ShowMessage(error.Message); }
+    }
+
+    private void StartCooling(FanProfile next, CoolingMode? mode, string selectedProfile)
+    {
+        DismissAutomation();
+        bool custom = mode is null;
+        runningProfile = next;
+        activeCoolingMode = mode;
+        driveHardware = CanControlCooler;
+        ResumeControl();
+        int manualRpm = (int)ManualSpeed.Value;
+        if (driveHardware && (custom || settings.LastCoolingMode != activeCoolingMode || settings.ManualRpm != manualRpm ||
+            settings.SelectedProfile != selectedProfile))
+            Persist(settings with
+            {
+                LastCoolingMode = activeCoolingMode,
+                LastCustomProfile = custom ? next : null,
+                ManualRpm = manualRpm,
+                SelectedProfile = selectedProfile
+            });
     }
 
     // Consumed synchronously by FanController.Update on the dispatcher.
@@ -162,7 +167,7 @@ public partial class MainWindow
         int? actual = simulate ? decision.TargetRpm : coolerStatus is { Powered: true } status ? status.SettingRpm : null;
         SpeedLabel.Text = simulate ? "Simulated speed" : "Cooler speed setting";
         SpeedTile.Text = actual is { } rpm ? $"{rpm:N0}" : !simulate && coolerStatus is { Powered: false } ? "Off" : "—";
-        TargetTile.Text = !simulate && decision.TargetRpm is { } target && actual != target ? $"Target {target:N0} RPM" : "";
+        TargetTile.Text = noiseLimiter.Limiting ? "Held down by the noise limit" : !simulate && decision.TargetRpm is { } target && actual != target ? $"Target {target:N0} RPM" : "";
         CoolingMotionLabel.Text = decision.Motion switch
         {
             FanMotion.RampingUp => "Increasing speed",

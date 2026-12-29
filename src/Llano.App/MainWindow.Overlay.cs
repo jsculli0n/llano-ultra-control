@@ -15,7 +15,6 @@ public partial class MainWindow
     private void InitializeOverlayPreferences()
     {
         OverlayOpacity.ItemsSource = new[] { 0, 25, 40, 55, 70, 85, 100 };
-        // Three columns: one row for the GPU, one for the CPU, then the rest.
         foreach (var field in StatsOverlayWindow.Fields.OrderBy(f => f.Group switch { "GPU" => 0, "CPU" => 1, _ => 2 }))
         {
             var choice = new CheckBox { Content = field.Option, Margin = new Thickness(0, 0, 10, 7) };
@@ -129,8 +128,17 @@ public partial class MainWindow
             double? cpuClock = estimateCpuClock ? windowsCpuClock.ReadMhz() : hardwareCpuClock;
             statsOverlay.SetReading(StatsMetrics.CpuClock, cpuClock / 1000, estimated: estimateCpuClock);
         }
+        if (options.Metrics.HasFlag(StatsMetrics.CpuPower)) statsOverlay.SetReading(StatsMetrics.CpuPower, ReadCpuPower(readings));
+        if (options.Metrics.HasFlag(StatsMetrics.GpuPower))
+            statsOverlay.SetReading(StatsMetrics.GpuPower, (Find(Component.Gpu, "W", "GPU Package", gpu?.Hardware) ??
+                Find(Component.Gpu, "W", "GPU Core", gpu?.Hardware) ?? Find(Component.Gpu, "W", "GPU Power", gpu?.Hardware))?.Value);
+        if (options.Metrics.HasFlag(StatsMetrics.GpuMemory))
+            statsOverlay.SetReading(StatsMetrics.GpuMemory, FindMemory("GPU Memory Used") ?? FindMemory("D3D Dedicated Memory Used"));
         if (!statsOverlay.IsVisible) statsOverlay.Show();
         statsOverlay.Position();
+
+        double? FindMemory(string name) => Find(Component.Gpu, "GB", name, gpu?.Hardware)?.Value ??
+            Find(Component.Gpu, "MB", name, gpu?.Hardware)?.Value / 1024;
 
         SensorReading? Find(Component kind, string unit, string name, string? hardware = null)
         {
@@ -149,6 +157,14 @@ public partial class MainWindow
             }
             return best;
         }
+    }
+
+    private double? ReadCpuPower(SensorReading[] sensors)
+    {
+        foreach (var reading in sensors)
+            if (reading is { Component: Component.Cpu, Unit: "W", Value: > 0, Name: "CPU Package" or "Package" } && IsFresh(reading))
+                return reading.Value;
+        return null;
     }
 
     private double? ReadHardwareCpuClock(SensorReading[] sensors)

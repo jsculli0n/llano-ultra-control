@@ -1,5 +1,20 @@
 # Release notes
 
+## Unreleased
+
+- **Games and apps:** switch cooling when a chosen program comes to the front, and back when it closes. Set it up in **Settings → Automation**. It works while cooling is running and never overrides Pause or the dial.
+- **On battery:** choose a different cooling mode or curve for when the laptop is unplugged.
+- **Noise limit:** cap the speed of presets and custom curves, all day or at certain hours. High temperatures lift the cap until the laptop has cooled down.
+- **High temperature alert:** a notification when the CPU or GPU stays above a limit for 30 seconds. It is on by default at 95°C for the CPU and 87°C for the GPU.
+- **Keyboard shortcuts:** change mode, pause cooling or toggle the desktop stats from any program. None are set by default.
+- **Find a quieter speed:** a nine-minute test on the Cooling tab that finds the slowest speed that still cools well under your own load.
+- Custom curves are in the notification area menu, under **Cooling mode**.
+- Choose what the cooler does when the app exits: keep its speed, change to a set speed or turn off.
+- The app checks GitHub once a day for a new version and tells you when there is one. Nothing is downloaded. Turn it off in **Settings → About**.
+- Export curves and lighting presets to a file, and import them on another laptop.
+- The desktop stats can show CPU power, GPU power and video memory.
+- **Colour follows temperature:** the cooler’s lights change between blue, amber and red.
+
 ## 1.1.0
 
 - Every tab has a new, consistent look. Settings and options sit in rows with the control on the right, and the tabs have icons.

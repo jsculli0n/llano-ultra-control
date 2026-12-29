@@ -163,6 +163,17 @@
                 </TextBlock>
               </StackPanel>
             </Border>
+            <Border Style="{StaticResource SettingsCard}" Margin="0,12,0,0">
+              <StackPanel>
+                <HeaderedContentControl x:Name="CoolingTestRow" Style="{StaticResource SettingRow}" BorderThickness="0" Header="Find a quieter speed">
+                  <WrapPanel>
+                    <Button x:Name="UseTestedSpeed" Style="{StaticResource Primary}" Click="ApplyTestedSpeed" Visibility="Collapsed" Margin="0,0,8,0"/>
+                    <Button x:Name="CoolingTestButton" Content="Start test" Click="ToggleCoolingTest" IsEnabled="False" Margin="0"/>
+                  </WrapPanel>
+                </HeaderedContentControl>
+                <TextBlock x:Name="CoolingTestStatus" Style="{StaticResource RowStatus}" AutomationProperties.LiveSetting="Polite"/>
+              </StackPanel>
+            </Border>
             <Border x:Name="SimulationCard" Style="{StaticResource Card}" Padding="12,10" Margin="0,12,0,0" Visibility="Collapsed">
               <Expander x:Name="SimulationInputs" Header="Simulation inputs">
                 <StackPanel Margin="6,10,6,2">
@@ -230,6 +241,11 @@
                     </StackPanel>
                   </HeaderedContentControl>
                 </StackPanel>
+              </Border>
+              <TextBlock Text="Automatic" Style="{StaticResource GroupTitle}"/>
+              <Border Style="{StaticResource SettingsCard}">
+                <CheckBox x:Name="LightingFollowsTemperature" Style="{StaticResource SwitchRow}" BorderThickness="0" Click="ToggleTemperatureLighting"
+                          Content="Colour follows temperature" Tag="Blue when cool, amber when warm and red when hot. Applying other lighting turns this off."/>
               </Border>
               <Button x:Name="RemoveLightingButton" Content="Remove saved preset" HorizontalAlignment="Left" Click="RemoveLightingPreset"
                       Visibility="Collapsed" Margin="0,10,0,0"/>
@@ -548,6 +564,8 @@
                      AutomationProperties.Name="Settings section">
               <ListBoxItem x:Name="GeneralSection" Content="General" Tag="&#xE713;"/>
               <ListBoxItem x:Name="UsbSection" Content="Cooler &amp; USB" Tag="&#xE88E;"/>
+              <ListBoxItem x:Name="AutomationSection" Content="Automation" Tag="&#xE945;"/>
+              <ListBoxItem x:Name="ShortcutSection" Content="Shortcuts" Tag="&#xE765;"/>
               <ListBoxItem x:Name="OverlaySection" Content="Stats overlay" Tag="&#xE7F4;"/>
               <ListBoxItem x:Name="DiagnosticSection" Content="Diagnostics" Tag="&#xE9D9;"/>
               <ListBoxItem x:Name="AboutSection" Content="About" Tag="&#xE946;"/>
@@ -597,11 +615,94 @@
                     <StackPanel>
                       <CheckBox x:Name="CloseToTray" Style="{StaticResource SwitchRow}" BorderThickness="0" Click="SaveTrayPreference"
                                 Content="Keep running when I close the window" Tag="Reopen the app from its icon in the notification area."/>
+                      <HeaderedContentControl x:Name="ExitRow" Style="{StaticResource SettingRow}" Header="When the app exits">
+                        <StackPanel Orientation="Horizontal">
+                          <ComboBox x:Name="ExitSpeed" Width="110" Margin="0,0,8,0" ItemStringFormat="{}{0:N0} RPM" SelectionChanged="SaveAutomationPreferences"
+                                    AutomationProperties.Name="Cooler speed after the app exits"/>
+                          <ComboBox x:Name="ExitChoice" Width="160" SelectionChanged="SaveAutomationPreferences" AutomationProperties.Name="Cooler after the app exits">
+                            <ComboBoxItem Content="Keep the speed"/><ComboBoxItem Content="Set a speed"/><ComboBoxItem Content="Turn cooler off"/>
+                          </ComboBox>
+                        </StackPanel>
+                      </HeaderedContentControl>
                       <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Exit Llano Ultra Control" Tag="Closes the app completely.">
                         <Button Content="Exit" Click="ExitClick" Margin="0" AutomationProperties.Name="Exit Llano Ultra Control"/>
                       </HeaderedContentControl>
                     </StackPanel>
                   </Border>
+                  <TextBlock Text="Backup" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" BorderThickness="0" Header="Curves and lighting presets"
+                                              Tag="Save them to a file, or add them from one. Importing never replaces what you have.">
+                        <StackPanel Orientation="Horizontal">
+                          <Button Content="Export…" Click="ExportProfiles" AutomationProperties.Name="Export curves and lighting presets"/>
+                          <Button Content="Import…" Click="ImportProfiles" Margin="0" AutomationProperties.Name="Import curves and lighting presets"/>
+                        </StackPanel>
+                      </HeaderedContentControl>
+                      <TextBlock x:Name="BackupStatus" Style="{StaticResource RowStatus}" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <StackPanel x:Name="AutomationSettings" Visibility="Collapsed">
+                  <TextBlock Text="Switch cooling" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" BorderThickness="0" Header="Games and apps"
+                                              Tag="Switches when the program comes to the front, and back when it closes. Works while cooling is running.">
+                        <Button x:Name="AddProgram" Content="Add…" Click="ChooseProgram" Margin="0" AutomationProperties.Name="Add a game or app"/>
+                      </HeaderedContentControl>
+                      <StackPanel x:Name="AppRuleRows"/>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="On battery"
+                                              Tag="Switches when the laptop is unplugged. A game or app above comes first.">
+                        <ComboBox x:Name="BatteryChoice" Width="160" DisplayMemberPath="Name" SelectionChanged="SaveBatteryChoice"
+                                  AutomationProperties.Name="Cooling on battery"/>
+                      </HeaderedContentControl>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Noise" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <CheckBox x:Name="NoiseEnabled" Style="{StaticResource SwitchRow}" BorderThickness="0" Click="SaveAutomationPreferences" Content="Limit noise"
+                                Tag="Caps the speed of presets and custom curves. The cap lifts if the CPU reaches 92°C or the GPU 84°C. Fixed speeds aren’t capped."/>
+                      <HeaderedContentControl x:Name="NoiseSpeedRow" Style="{StaticResource SettingRow}" Header="Highest speed">
+                        <ComboBox x:Name="NoiseMaximum" Width="160" ItemStringFormat="{}{0:N0} RPM" SelectionChanged="SaveAutomationPreferences"
+                                  AutomationProperties.Name="Highest speed with the noise limit"/>
+                      </HeaderedContentControl>
+                      <CheckBox x:Name="NoiseScheduled" Style="{StaticResource SwitchRow}" Click="SaveAutomationPreferences" Content="Only at certain hours"/>
+                      <HeaderedContentControl x:Name="NoiseHoursRow" Style="{StaticResource SettingRow}" Header="Hours">
+                        <StackPanel Orientation="Horizontal">
+                          <ComboBox x:Name="NoiseFrom" Width="110" SelectionChanged="SaveAutomationPreferences" AutomationProperties.Name="Noise limit starts"/>
+                          <TextBlock Text="to" VerticalAlignment="Center" Margin="9,0" Style="{StaticResource MutedText}"/>
+                          <ComboBox x:Name="NoiseTo" Width="110" SelectionChanged="SaveAutomationPreferences" AutomationProperties.Name="Noise limit ends"/>
+                        </StackPanel>
+                      </HeaderedContentControl>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Alerts" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <CheckBox x:Name="AlertEnabled" Style="{StaticResource SwitchRow}" BorderThickness="0" Click="SaveAutomationPreferences" Content="High temperature alert"
+                                Tag="Shows a notification after 30 seconds at or above the limit, at most every 15 minutes."/>
+                      <HeaderedContentControl x:Name="AlertRow" Style="{StaticResource SettingRow}" Header="Limits">
+                        <StackPanel Orientation="Horizontal">
+                          <ComboBox x:Name="AlertCpu" Width="118" ItemStringFormat="CPU {0}°C" Margin="0,0,8,0" SelectionChanged="SaveAutomationPreferences"
+                                    AutomationProperties.Name="CPU alert temperature"/>
+                          <ComboBox x:Name="AlertGpu" Width="118" ItemStringFormat="GPU {0}°C" SelectionChanged="SaveAutomationPreferences"
+                                    AutomationProperties.Name="GPU alert temperature"/>
+                        </StackPanel>
+                      </HeaderedContentControl>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <StackPanel x:Name="ShortcutSettings" Visibility="Collapsed">
+                  <TextBlock Text="Keyboard shortcuts" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <StackPanel x:Name="ShortcutRows"/>
+                      <TextBlock x:Name="ShortcutStatus" Style="{StaticResource RowStatus}" Foreground="{DynamicResource Warning}" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Select a box and press the keys. Shortcuts work in any program, including most games." Style="{StaticResource MutedText}" Margin="2,8,0,0"/>
                 </StackPanel>
                 <StackPanel x:Name="UsbSettings" Visibility="Collapsed">
                   <TextBlock Text="Power" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
@@ -738,6 +839,10 @@
                       <Button x:Name="OpenUpdateButton" Content="Open download page" Style="{StaticResource Primary}" Click="OpenUpdate"
                               Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,10,0,0"/>
                     </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}" Margin="0,12,0,0">
+                    <CheckBox x:Name="UpdateChecks" Style="{StaticResource SwitchRow}" BorderThickness="0" Click="SaveAutomationPreferences"
+                              Content="Tell me about new versions" Tag="Checks GitHub once a day. Nothing is downloaded or installed."/>
                   </Border>
                   <TextBlock Text="Compatibility" Style="{StaticResource GroupTitle}"/>
                   <Border Style="{StaticResource SettingsCard}">

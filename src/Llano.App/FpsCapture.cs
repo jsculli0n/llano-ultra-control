@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Security.Cryptography;
 
@@ -27,7 +26,7 @@ internal sealed class FpsCapture(bool helperSession = false)
     public double? Read()
     {
         if (!enabled) return null;
-        _ = GetWindowThreadProcessId(GetForegroundWindow(), out uint active);
+        uint active = ForegroundProgram.ProcessId();
         if (active == (uint)Environment.ProcessId) active = 0;
         SetTarget(active);
         lock (gate)
@@ -186,10 +185,4 @@ internal sealed class FpsCapture(bool helperSession = false)
         foreach (string argument in arguments) start.ArgumentList.Add(argument);
         return start;
     }
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
 }

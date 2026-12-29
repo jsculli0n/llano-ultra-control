@@ -13,7 +13,10 @@ public enum StatsMetrics
     GpuClock = 64,
     MemoryUsage = 128,
     Fps = 256,
-    All = 511
+    GpuPower = 512,
+    CpuPower = 1024,
+    GpuMemory = 2048,
+    All = 4095
 }
 
 public enum StatsPosition { TopLeft, TopCenter, TopRight, BottomLeft, BottomCenter, BottomRight }

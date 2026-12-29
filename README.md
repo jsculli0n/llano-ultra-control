@@ -17,8 +17,10 @@ If the .NET 10 Desktop Runtime (x64) is already installed, use the [small portab
 | **Fan control** | Choose Quiet, Balanced, Boost, or a fixed manual speed, in the app or from its notification area icon. Quiet starts at 300 RPM under light load. Moving the cooler’s dial pauses software control. |
 | **Custom curves** | Start from a preset and tune the RPM at each temperature. Use a shared curve or separate CPU and GPU curves, and test them before applying. |
 | **Cooling history** | Compare cooler RPM with CPU and GPU temperatures over a selectable window from 60 seconds to 24 hours. |
-| **Sensors and desktop overlay** | View available component readings and choose which stats stay visible on the desktop, including CPU and GPU load, temperature and clock, memory usage, FPS and cooler RPM. Adjust position, size, opacity and theme colours. |
+| **Sensors and desktop overlay** | View available component readings and choose which stats stay visible on the desktop, including CPU and GPU load, temperature and clock, power, memory usage, FPS and cooler RPM. Adjust position, size, opacity and theme colours. |
 | **RGB lighting** | Preview effects, customise colours and brightness, and save your own lighting presets. |
+| **Automation** | Switch cooling for a game or on battery, limit noise at night, and get an alert when the laptop stays too hot. |
+| **Shortcuts** | Change mode, pause cooling or toggle the overlay from any program. |
 | **Themes** | Switch between Ember Red, Violet, Ice Blue and Graphite. |
 | **Power and startup** | Launch in the notification area at sign-in, optionally resume cooling, and turn the pad off at Windows shutdown and back on at sign-in. |
 

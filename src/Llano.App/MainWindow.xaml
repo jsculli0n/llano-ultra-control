@@ -648,7 +648,7 @@
                   <Border Style="{StaticResource Card}">
                     <StackPanel>
                       <TextBlock Text="Compatibility and use" Style="{StaticResource SectionTitle}"/>
-                      <TextBlock Text="Windows 11 x64. USB control verified with the V12 Ultra, revision 1601 (374A:B101). Laptop temperature sensors vary by model and driver." Margin="0,0,0,8"/>
+                      <TextBlock Text="Windows 10 version 21H2 or later, or Windows 11 (x64). USB control verified with the V12 Ultra, revision 1601 (374A:B101). Laptop temperature sensors vary by model and driver." Margin="0,0,0,8"/>
                       <TextBlock Text="Controls the external cooling pad. Your laptop manages its own internal fans and thermal protection." Margin="0,0,0,8"/>
                       <TextBlock Text="The shutdown option needs the app running and the cooler reachable over USB. Power changes may interrupt devices connected to the cooler’s USB hub." Margin="0,0,0,8"/>
                       <TextBlock Text="Distributed under the MIT licence, as is and without warranty." Margin="0,0,0,10"/>

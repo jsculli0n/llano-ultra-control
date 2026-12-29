@@ -11,9 +11,9 @@ Connect the cooler’s power adapter and USB data cable. Turn the cooler on and 
 ## Cooling and lighting
 
 - **Quiet** starts at 300 RPM at light loads. **Balanced** responds to sustained heat. **Boost** provides more airflow. These presets require a CPU temperature. They also respond to the GPU when its temperature is available. **Manual** holds the selected speed.
-- **Custom curves** supports shared or separate CPU and GPU curves and fixed speeds. Use **Test temperature** before applying a curve. **Start from a preset** loads Quiet, Balanced, or Boost into the draft.
-- **Cooling history** shows cooler RPM and CPU/GPU temperature together. Select a time range from 60 seconds to 24 hours. Hover over the chart for a reading, or tab to it and use the left and right arrow keys. **Home** selects the oldest visible sample and **End** follows the latest. Longer history is stored locally while the app is running. The latest five minutes have higher detail during the current session.
-- **Lighting** offers presets and a preview. Use **Load from cooler** to copy its current settings, adjust brightness or open **Customize lighting**, then select **Apply to cooler**. The firmware provides five colours and four effects.
+- **Custom curves** supports shared or separate CPU and GPU curves and fixed speeds. Use **Test a temperature** to see the speed a curve gives before you apply it. **Start from a preset** loads the Quiet, Balanced or Boost points and speed limits. Nothing changes until you save or apply.
+- **History** on the Cooling tab shows cooler RPM and CPU/GPU temperature together. Select a time range from 60 seconds to 24 hours. Hover over the chart for a reading, or tab to it and use the left and right arrow keys. **Home** selects the oldest visible sample and **End** follows the latest. Longer history is stored locally while the app is running. The latest five minutes have higher detail during the current session.
+- **Lighting** offers presets and a preview. Use **Load from cooler** to copy its current settings, adjust the brightness or the options under **Customise**, then select **Apply to cooler**. The firmware provides five colours and four effects.
 - Moving the physical dial pauses software fan control. If the CPU reading is lost during an automatic preset, or a required reading is lost during a custom curve, the controller uses the configured maximum until the readings return.
 
 ## Settings and troubleshooting
@@ -45,7 +45,7 @@ The same menu shows or hides desktop stats without opening the dashboard. This s
 The ZIP and MSI are unsigned. Windows may display a warning or block them under a local security policy. Download from the project’s release and compare the SHA-256 value with `SHA256SUMS.txt`. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
 
 ```powershell
-Get-FileHash .\LlanoUltraControl-1.0.11-win-x64-portable.zip -Algorithm SHA256
+Get-FileHash .\LlanoUltraControl-1.1.0-win-x64-portable.zip -Algorithm SHA256
 ```
 
 ## Uninstall

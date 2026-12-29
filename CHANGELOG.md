@@ -1,7 +1,13 @@
 # Release notes
 
-## Unreleased
+## 1.1.0
 
+- Every tab has a new, consistent look. Settings and options sit in rows with the control on the right, and the tabs have icons.
+- **Cooling:** the speed sits inside the gauge next to what the cooler is doing. CPU and GPU temperatures have level bars in the same colours as the history chart.
+- **Lighting:** effect, colour and speed are always visible, and you pick a colour from swatches.
+- **Sensors:** a clearer table, with the filters and search box above it.
+- **Custom curves:** a larger chart. The speed limits and temperature sensors are no longer hidden in collapsed sections.
+- **Settings:** shorter descriptions, themes shown as colour tiles, and sign-in options that save as soon as you switch them.
 - A brief USB error no longer ends a cooling session. The app retries a speed change and pauses only after three failures in a row, with a notification if the window is hidden.
 - After the laptop wakes from Modern Standby, automatic cooling waits for fresh readings instead of jumping to the maximum speed.
 - Switch between Quiet, Balanced, Boost and Manual from the notification area icon.

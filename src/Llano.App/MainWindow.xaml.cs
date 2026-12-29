@@ -116,12 +116,15 @@ public partial class MainWindow : Window
         };
         SizeChanged += (_, e) =>
         {
-            const double compactWidth = 840;
-            bool compact = e.NewSize.Width < compactWidth;
-            if ((e.PreviousSize.Width < compactWidth) == compact && e.PreviousSize.Width > 0) return;
-            ArrangeCards(SpeedCard, TemperatureCard, compact);
-            ArrangeCards(LightingEditor, LightingPreviewCard, compact);
-            ArrangeCards(CurveEditorCard, ProfileSettingsCard, compact);
+            Arrange(SpeedCard, TemperatureCard, 840);
+            Arrange(LightingEditor, LightingPreviewCard, 960);
+            Arrange(CurveEditorCard, ProfileSettingsCard, 960);
+
+            void Arrange(FrameworkElement first, FrameworkElement second, double compactWidth)
+            {
+                bool compact = e.NewSize.Width < compactWidth;
+                if (e.PreviousSize.Width == 0 || (e.PreviousSize.Width < compactWidth) != compact) ArrangeCards(first, second, compact);
+            }
         };
         tray.DoubleClick += (_, _) => ShowDashboard();
         tray.BalloonTipClicked += (_, _) => ShowDashboard();
@@ -206,6 +209,8 @@ public partial class MainWindow : Window
             }
             CpuTile.Text = cpu?.Display ?? "Unavailable";
             GpuTile.Text = gpu?.Display ?? "Unavailable";
+            CpuLevel.Value = cpu?.Value ?? 0;
+            GpuLevel.Value = gpu?.Value ?? 0;
             CpuSource.Text = cpu?.Name ?? "";
             GpuSource.Text = gpu?.Hardware ?? "";
             CpuTile.ToolTip = cpu?.Caption;
@@ -267,7 +272,7 @@ public partial class MainWindow : Window
         Grid.SetColumn(second, stacked ? 0 : 2);
         Grid.SetColumnSpan(second, stacked ? 3 : 1);
         Grid.SetRow(second, Grid.GetRow(first) + (stacked ? 1 : 0));
-        second.Margin = stacked ? new Thickness(0, 12, 0, 0) : default;
+        second.Margin = stacked ? new Thickness(0, 16, 0, 0) : default;
     }
 
     private void UpdateSensorDemand()
@@ -313,6 +318,7 @@ public partial class MainWindow : Window
         ConnectionMode.Text = simulate ? "Simulation" : available ? "Connected · On" :
             coolerStatus is { Powered: false } ? "Connected · Off" : cooler is { Identity.Verified: false }
                 ? "Control unavailable" : cooler is not null ? "USB response pending" : "USB disconnected";
+        ConnectionDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, simulate ? "Accent" : available ? "RpmSeries" : "Muted");
         PauseButton.Visibility = VisibilityFor(controller.Enabled);
         // Tab changes call Refresh immediately. Only the header and footer are shared by every tab.
         var page = Navigation.SelectedItem;
@@ -386,7 +392,7 @@ public partial class MainWindow : Window
         driveHardware = false;
         PauseControl(refresh: false);
         message = null;
-        SimulationInputs.Visibility = VisibilityFor(simulate);
+        SimulationCard.Visibility = VisibilityFor(simulate);
         if (wasSimulating && !simulate && ProfilesList.SelectedItem is string name)
         {
             SharedSensors.UnselectAll();

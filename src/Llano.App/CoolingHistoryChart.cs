@@ -10,9 +10,9 @@ namespace Llano.App;
 
 public sealed class CoolingHistoryChart : FrameworkElement
 {
-    private static readonly Pen RpmLine = Line(Color.FromRgb(91, 222, 189));
-    private static readonly Pen CpuLine = Line(Color.FromRgb(255, 176, 106));
-    private static readonly Pen GpuLine = Line(Color.FromRgb(132, 169, 255));
+    private static readonly Pen RpmLine = Line("RpmSeries");
+    private static readonly Pen CpuLine = Line("CpuSeries");
+    private static readonly Pen GpuLine = Line("GpuSeries");
     private static readonly TimeSpan Gap = TimeSpan.FromSeconds(24);
     private static readonly Typeface LabelFace = new("Segoe UI");
     private readonly List<CoolingSample> samples = [];
@@ -152,7 +152,7 @@ public sealed class CoolingHistoryChart : FrameworkElement
         {
             double y = area.Bottom - area.Height * i / 4;
             drawing.DrawLine(grid, new(area.Left, y), new(area.Right, y));
-            Label(drawing, (i * 700).ToString("N0"), new(1, y - 7), RpmLine.Brush);
+            Label(drawing, (i * 700).ToString("N0"), new(1, y - 7), TelemetryInk.Label);
             Label(drawing, $"{i * 30}°", new(area.Right + 7, y - 7), TelemetryInk.Label);
         }
         for (int i = 0; i <= 4; i++)
@@ -221,9 +221,9 @@ public sealed class CoolingHistoryChart : FrameworkElement
     private static string Describe(CoolingSample sample) =>
         $"{sample.At.LocalDateTime:G}   Cooler {Format(sample.Rpm, "RPM")}   CPU {Format(sample.Cpu, "°C")}   GPU {Format(sample.Gpu, "°C")}";
 
-    private static Pen Line(Color color)
+    private static Pen Line(string series)
     {
-        var pen = new Pen(new SolidColorBrush(color), 1.65);
+        var pen = new Pen(TelemetryInk.Get<Brush>(series), 1.8);
         pen.Freeze();
         return pen;
     }

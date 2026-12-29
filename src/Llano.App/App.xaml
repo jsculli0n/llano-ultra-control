@@ -12,6 +12,10 @@
     <SolidColorBrush x:Key="Muted" Color="#B1B2C3"/>
     <SolidColorBrush x:Key="Accent" Color="#C7B5FA"/>
     <SolidColorBrush x:Key="Warning" Color="#FFCB82"/>
+    <!-- Chart colours stay the same in every theme so the legend, readings and history always match. -->
+    <SolidColorBrush x:Key="RpmSeries" Color="#5BDEBD"/>
+    <SolidColorBrush x:Key="CpuSeries" Color="#FFB06A"/>
+    <SolidColorBrush x:Key="GpuSeries" Color="#84A9FF"/>
     <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="Control">
       <Setter Property="Template">
         <Setter.Value>
@@ -116,7 +120,43 @@
       <Setter Property="Foreground" Value="{DynamicResource Text}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
       <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
-      <Setter Property="Padding" Value="7,5"/>
+      <Setter Property="Padding" Value="8,7"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" SnapsToDevicePixels="True">
+              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Muted}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.55"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ProgressBar">
+      <Setter Property="Height" Value="4"/>
+      <Setter Property="Maximum" Value="100"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track" Background="{DynamicResource Line}" CornerRadius="2"/>
+              <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="2" HorizontalAlignment="Left"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="SeriesDot" TargetType="Ellipse">
+      <Setter Property="Width" Value="8"/>
+      <Setter Property="Height" Value="8"/>
+      <Setter Property="Margin" Value="0,1,8,0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style TargetType="ScrollBar">
       <Setter Property="Background" Value="{DynamicResource Sidebar}"/>
@@ -504,15 +544,76 @@
       <Setter Property="Width" Value="14"/>
       <Setter Property="Height" Value="14"/>
     </Style>
-    <Style TargetType="DataGridColumnHeader">
-      <Setter Property="Background" Value="{DynamicResource Input}"/>
+    <!-- A round colour choice. Its name is announced and shown as a tooltip. -->
+    <Style x:Key="ColourSwatch" TargetType="ListBoxItem">
+      <Setter Property="ToolTip" Value="{Binding Name}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+      <Setter Property="Margin" Value="4,0,0,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Ring" Width="32" Height="32" CornerRadius="16" BorderThickness="2" BorderBrush="Transparent" Background="Transparent">
+              <Ellipse Width="20" Height="20" Fill="{Binding Swatch}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Line}"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Text}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- An item in a multiple-choice list, shown with a check box. -->
+    <Style x:Key="CheckedItem" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="ItemSurface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="9,6">
+              <DockPanel>
+                <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Muted}"
+                        Background="{DynamicResource Input}" VerticalAlignment="Center" Margin="0,0,9,0">
+                  <Path x:Name="CheckMark" Data="M 3,7 L 6,10 L 12,4" Stroke="{DynamicResource OnAccent}" StrokeThickness="1.8"
+                        StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                </Border>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource Input}"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ItemSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="GridText" TargetType="TextBlock">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    </Style>
+    <Style x:Key="GridMutedText" TargetType="TextBlock" BasedOn="{StaticResource GridText}">
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Padding" Value="9,8"/>
+    </Style>
+    <Style TargetType="DataGridColumnHeader">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridColumnHeader">
+            <Border Background="Transparent" Padding="17,8,8,8"><ContentPresenter VerticalAlignment="Center"/></Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="DataGridCell">
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="8,3"/>
+      <Setter Property="Padding" Value="17,3,8,3"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="DataGridCell">
@@ -567,7 +668,11 @@
           <ControlTemplate TargetType="TabItem">
             <Border x:Name="NavSurface" BorderThickness="1" BorderBrush="Transparent" CornerRadius="7" Padding="{TemplateBinding Padding}"
                     Background="Transparent" TextElement.Foreground="{DynamicResource Muted}">
-              <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                           FontWeight="Normal" VerticalAlignment="Center" Margin="0,1,9,0"/>
+                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+              </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
@@ -592,7 +697,9 @@
             <Grid KeyboardNavigation.TabNavigation="Local">
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
               <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,3,24,8">
-                <TabPanel IsItemsHost="True" HorizontalAlignment="Left" KeyboardNavigation.TabIndex="1"/>
+                <!-- TabPanel clips the right edge of the selected tab when tabs have margins. -->
+                <WrapPanel IsItemsHost="True" HorizontalAlignment="Left" KeyboardNavigation.TabIndex="1"
+                           KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"/>
               </Border>
               <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent"
                                 Margin="24,18,24,12" KeyboardNavigation.TabIndex="2"/>

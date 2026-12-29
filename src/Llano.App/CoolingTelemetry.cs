@@ -31,7 +31,7 @@ public sealed class FanSpeedGauge : FrameworkElement
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var label = new FormattedText("RPM", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface("Segoe UI"), 12, TelemetryInk.Label, dpi);
-        drawing.DrawText(label, new(center.X - label.Width / 2, center.Y - label.Height / 2));
+        drawing.DrawText(label, new(center.X - label.Width / 2, center.Y + radius - label.Height / 2 - 4));
     }
 
     private static StreamGeometry Arc(Point center, double radius, double sweep)

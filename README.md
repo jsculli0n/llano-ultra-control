@@ -2,33 +2,38 @@
 
 An open-source, lightweight alternative to Myth.cool for the Llano V12 Ultra cooling pad. Control the external fan and RGB lighting over USB, see how cooling responds to CPU and GPU temperatures, and keep an eye on performance with a compact desktop overlay.
 
-**[Download the Windows MSI](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.0.13/LlanoUltraControl-1.0.13-win-x64.msi)** · **[Download the portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.0.13/LlanoUltraControl-1.0.13-win-x64-portable.zip)** · [Release notes and checksums](https://github.com/jsculli0n/llano-ultra-control/releases/latest)
+**[Download the Windows MSI](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.1.0/LlanoUltraControl-1.1.0-win-x64.msi)** · **[Download the portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.1.0/LlanoUltraControl-1.1.0-win-x64-portable.zip)** · [Release notes and checksums](https://github.com/jsculli0n/llano-ultra-control/releases/latest)
 
-If the .NET 10 Desktop Runtime (x64) is already installed, use the [small portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.0.13/LlanoUltraControl-1.0.13-win-x64-portable-small.zip).
+If the .NET 10 Desktop Runtime (x64) is already installed, use the [small portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.1.0/LlanoUltraControl-1.1.0-win-x64-portable-small.zip).
 
 **Cooler not recognised?** [Run the USB check and submit your HID report](#submit-a-hid-report) to help us identify other V12 Ultra revisions.
 
-![Cooling dashboard in Ember Red with the Balanced preset, cooler RPM, CPU and GPU temperatures, and cooling history](docs/images/cooling.png)
+![Cooling tab in the Ember Red theme with the speed gauge, CPU and GPU temperatures, cooling modes and history chart](docs/images/cooling.png)
 
 ## Features
 
 | Feature | What you can do |
 | --- | --- |
-| **Fan control** | Choose Quiet, Balanced, Boost, or a fixed manual speed. Quiet starts at 300 RPM under light load. Moving the cooler’s dial pauses software control. |
+| **Fan control** | Choose Quiet, Balanced, Boost, or a fixed manual speed, in the app or from its notification area icon. Quiet starts at 300 RPM under light load. Moving the cooler’s dial pauses software control. |
 | **Custom curves** | Start from a preset and tune the RPM at each temperature. Use a shared curve or separate CPU and GPU curves, and test them before applying. |
 | **Cooling history** | Compare cooler RPM with CPU and GPU temperatures over a selectable window from 60 seconds to 24 hours. |
 | **Sensors and desktop overlay** | View available component readings and choose which stats stay visible on the desktop, including CPU and GPU load, temperature and clock, memory usage, FPS and cooler RPM. Adjust position, size, opacity and theme colours. |
 | **RGB lighting** | Preview effects, customise colours and brightness, and save your own lighting presets. |
+| **Themes** | Switch between Ember Red, Violet, Ice Blue and Graphite. |
 | **Power and startup** | Launch in the notification area at sign-in, optionally resume cooling, and turn the pad off at Windows shutdown and back on at sign-in. |
 
 ![Click-through stats overlay showing simulated FPS, GPU, CPU, memory and cooler speed readings](docs/images/stats-overlay.png)
 
 <details>
-<summary>Custom curves and RGB lighting screenshots</summary>
+<summary>Screenshots of the other tabs</summary>
 
-![Custom Curves tab showing an editable temperature-to-RPM curve](docs/images/custom-curves.png)
+![Lighting tab with preset tiles, effect and colour options, and a preview of the cooler](docs/images/lighting.png)
 
-![Lighting tab with the colour and effect preview and lighting presets](docs/images/lighting.png)
+![Sensors tab with CPU and GPU temperatures above a searchable table of readings](docs/images/sensors.png)
+
+![Custom curves tab with an editable temperature-to-RPM chart, its points and the profile options](docs/images/custom-curves.png)
+
+![Settings tab with theme tiles and startup options](docs/images/settings.png)
 
 </details>
 

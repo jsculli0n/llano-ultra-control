@@ -34,7 +34,7 @@ public sealed class CurveChart : FrameworkElement
         var labelInk = TelemetryInk.Label;
         var cpuInk = TelemetryInk.Get<Pen>("ChartLinePen");
         var gpuInk = TelemetryInk.Get<Pen>("ChartSecondaryPen");
-        var chart = new Rect(48, 17, Math.Max(1, ActualWidth - 60), Math.Max(1, ActualHeight - 48));
+        var chart = new Rect(42, 24, Math.Max(1, ActualWidth - 54), Math.Max(1, ActualHeight - 49));
         foreach (int rpm in new[] { 300, 800, 1300, 1800, 2300, 2800 })
         {
             double y = ToPoint(new(0, rpm), chart).Y;

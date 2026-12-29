@@ -45,12 +45,13 @@ public partial class MainWindow
         if (!initialized || sender is not RadioButton { Tag: string tag }) return;
         coolingMode = Enum.Parse<CoolingMode>(tag);
         ManualControls.Visibility = VisibilityFor(coolingMode == CoolingMode.Manual);
-        CoolingModeHint.Text = coolingMode switch
+        CoolingModeRow.Header = coolingMode.ToString();
+        CoolingModeRow.Tag = coolingMode switch
         {
-            CoolingMode.Quiet => "Starts at 300 RPM at light loads. Ramps up as heat builds.",
-            CoolingMode.Balanced => "Responds to sustained CPU or GPU heat.",
-            CoolingMode.Boost => "Keeps more airflow available under sustained load.",
-            _ => "Holds the selected RPM."
+            CoolingMode.Quiet => "Starts at 300 RPM and speeds up as heat builds.",
+            CoolingMode.Balanced => "Speeds up when the CPU or GPU stays hot.",
+            CoolingMode.Boost => "Keeps more air moving during long, heavy use.",
+            _ => "Holds the speed you choose."
         };
         UpdateControlAvailability();
     }
@@ -98,6 +99,7 @@ public partial class MainWindow
         if (simulate)
         {
             SimulationInputs.IsExpanded = true;
+            SimulationInputs.UpdateLayout();
             DemoSensorLoss.Focus();
             DemoSensorLoss.BringIntoView();
         }
@@ -159,7 +161,7 @@ public partial class MainWindow
     {
         int? actual = simulate ? decision.TargetRpm : coolerStatus is { Powered: true } status ? status.SettingRpm : null;
         SpeedLabel.Text = simulate ? "Simulated speed" : "Cooler speed setting";
-        SpeedTile.Text = actual is { } rpm ? $"{rpm:N0} RPM" : !simulate && coolerStatus is { Powered: false } ? "Off" : "—";
+        SpeedTile.Text = actual is { } rpm ? $"{rpm:N0}" : !simulate && coolerStatus is { Powered: false } ? "Off" : "—";
         TargetTile.Text = !simulate && decision.TargetRpm is { } target && actual != target ? $"Target {target:N0} RPM" : "";
         CoolingMotionLabel.Text = decision.Motion switch
         {

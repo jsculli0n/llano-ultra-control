@@ -16,14 +16,18 @@
             <TextBlock x:Name="DeviceState" Text="Checking for V12 Ultra…" Style="{StaticResource MutedText}"/>
           </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-          <TextBlock x:Name="ConnectionMode" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}" FontSize="13"/>
-        </StackPanel>
+        <Border Grid.Column="1" Background="{DynamicResource Input}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                CornerRadius="13" Padding="11,4,12,5" Margin="12,0,0,0" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="ConnectionDot" Style="{StaticResource SeriesDot}" Fill="{DynamicResource Muted}"/>
+            <TextBlock x:Name="ConnectionMode" FontSize="13"/>
+          </StackPanel>
+        </Border>
       </Grid>
     </Border>
 
     <TabControl x:Name="Navigation" Grid.Row="1" Style="{StaticResource TopNavigation}" SelectionChanged="ChangePage">
-      <TabItem x:Name="OverviewPage" Header="_Cooling">
+      <TabItem x:Name="OverviewPage" Header="_Cooling" Tag="&#xE9CA;">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="0,0,5,3">
             <TextBlock Text="Cooling" Style="{StaticResource PageTitle}"/>
@@ -32,99 +36,115 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <Border x:Name="SpeedCard" Style="{StaticResource Card}" Padding="18,12" BorderBrush="{DynamicResource AccentBorder}" Background="{DynamicResource HeroFill}">
                 <DockPanel LastChildFill="True">
-                  <local:FanSpeedGauge x:Name="SpeedGauge" DockPanel.Dock="Right" Width="110" Height="110" Focusable="False"/>
+                  <Grid DockPanel.Dock="Left" Width="118" Height="118" Margin="0,0,18,0">
+                    <local:FanSpeedGauge x:Name="SpeedGauge" Focusable="False"/>
+                    <TextBlock x:Name="SpeedTile" Text="—" FontSize="26" FontWeight="SemiBold" TextWrapping="NoWrap"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                  </Grid>
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="SpeedLabel" Text="Cooler speed setting" Style="{StaticResource MutedText}"/>
-                    <TextBlock x:Name="SpeedTile" Text="—" FontSize="36" FontWeight="SemiBold" TextWrapping="NoWrap"
-                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                    <TextBlock x:Name="TargetTile" Style="{StaticResource MutedText}" Height="19"/>
                     <TextBlock x:Name="CoolingMotionLabel" Text="Cooling paused" Foreground="{DynamicResource Accent}"
-                               FontSize="13" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                               FontSize="20" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="TargetTile" Style="{StaticResource RowDescription}"/>
                   </StackPanel>
                 </DockPanel>
               </Border>
               <Border x:Name="TemperatureCard" Grid.Column="2" Style="{StaticResource Card}" Padding="17,12">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <StackPanel VerticalAlignment="Center" Margin="0,0,9,0">
-                    <TextBlock Text="CPU temperature" Style="{StaticResource MutedText}"/>
-                    <TextBlock x:Name="CpuTile" Text="—" Style="{StaticResource Metric}"/>
-                    <TextBlock x:Name="CpuSource" Style="{StaticResource MutedText}" Margin="0,3,0,0" Height="19"
+                  <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse Style="{StaticResource SeriesDot}" Fill="{StaticResource CpuSeries}"/>
+                      <TextBlock Text="CPU temperature" Style="{StaticResource MutedText}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="CpuTile" Text="—" Style="{StaticResource Metric}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <ProgressBar x:Name="CpuLevel" Foreground="{StaticResource CpuSeries}" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="CpuSource" Style="{StaticResource MutedText}" Margin="0,7,0,0" Height="19"
                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
-                  <Border Grid.Column="1" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="14,0,0,0">
+                  <Border Grid.Column="1" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="16,0,0,0">
                     <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="GPU temperature" Style="{StaticResource MutedText}"/>
-                      <TextBlock x:Name="GpuTile" Text="—" Style="{StaticResource Metric}"/>
-                      <TextBlock x:Name="GpuSource" Style="{StaticResource MutedText}" Margin="0,3,0,0" Height="19"
+                      <StackPanel Orientation="Horizontal">
+                        <Ellipse Style="{StaticResource SeriesDot}" Fill="{StaticResource GpuSeries}"/>
+                        <TextBlock Text="GPU temperature" Style="{StaticResource MutedText}"/>
+                      </StackPanel>
+                      <TextBlock x:Name="GpuTile" Text="—" Style="{StaticResource Metric}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <ProgressBar x:Name="GpuLevel" Foreground="{StaticResource GpuSeries}" Margin="0,8,0,0"/>
+                      <TextBlock x:Name="GpuSource" Style="{StaticResource MutedText}" Margin="0,7,0,0" Height="19"
                                  TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                   </Border>
                 </Grid>
               </Border>
             </Grid>
-            <Border Style="{StaticResource Card}" Padding="18,15" Margin="0,0,0,12">
+            <DockPanel Margin="2,4,0,8">
+              <TextBlock x:Name="AppliedModeLabel" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}"
+                         FontSize="13" VerticalAlignment="Bottom" Margin="10,0,0,0"/>
+              <TextBlock Text="Cooling mode" Style="{StaticResource GroupTitle}" Margin="0"/>
+            </DockPanel>
+            <UniformGrid Columns="4" Margin="0,0,-8,0">
+              <RadioButton x:Name="QuietChoice" Tag="Quiet" GroupName="Cooling" Checked="ChooseCoolingMode" Style="{StaticResource CoolingChoice}" AutomationProperties.Name="Quiet">
+                <StackPanel><TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Secondary}" FontSize="18" Margin="0,1,0,7"/>
+                  <TextBlock Text="Quiet" FontWeight="SemiBold"/><TextBlock Text="Low noise" Margin="0,3,0,0" Style="{StaticResource MutedText}"/></StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="BalancedChoice" Tag="Balanced" GroupName="Cooling" Checked="ChooseCoolingMode" Style="{StaticResource CoolingChoice}" AutomationProperties.Name="Balanced">
+                <StackPanel><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" FontSize="18" Margin="0,1,0,7"/>
+                  <TextBlock Text="Balanced" FontWeight="SemiBold"/><TextBlock Text="Everyday cooling" Margin="0,3,0,0" Style="{StaticResource MutedText}"/></StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="BoostChoice" Tag="Boost" GroupName="Cooling" Checked="ChooseCoolingMode" Style="{StaticResource CoolingChoice}" AutomationProperties.Name="Boost">
+                <StackPanel><TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource CpuSeries}" FontSize="18" Margin="0,1,0,7"/>
+                  <TextBlock Text="Boost" FontWeight="SemiBold"/><TextBlock Text="More airflow" Margin="0,3,0,0" Style="{StaticResource MutedText}"/></StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="ManualChoice" Tag="Manual" GroupName="Cooling" Checked="ChooseCoolingMode" Style="{StaticResource CoolingChoice}" AutomationProperties.Name="Manual">
+                <StackPanel><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource GpuSeries}" FontSize="18" Margin="0,1,0,7"/>
+                  <TextBlock Text="Manual" FontWeight="SemiBold"/><TextBlock Text="Fixed speed" Margin="0,3,0,0" Style="{StaticResource MutedText}"/></StackPanel>
+              </RadioButton>
+            </UniformGrid>
+            <Border Style="{StaticResource SettingsCard}" Margin="0,8,0,0">
               <StackPanel>
-                <DockPanel>
-                  <TextBlock x:Name="AppliedModeLabel" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}"
-                             FontSize="13" VerticalAlignment="Center" Margin="10,0,0,8"/>
-                  <TextBlock Text="Cooling mode" Style="{StaticResource SectionTitle}"/>
-                </DockPanel>
-                <Button x:Name="CoolingHelp" Click="OpenCoolingHelp" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,7,0,0"/>
-                <UniformGrid Columns="4" Margin="0,1,-8,0">
-                  <RadioButton x:Name="QuietChoice" Tag="Quiet" GroupName="Cooling" Checked="ChooseCoolingMode" Style="{StaticResource CoolingChoice}" AutomationProperties.Name="Quiet">
-                    <StackPanel><TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Secondary}" FontSize="18" Margin="0,1,0,7"/>
-                      <TextBlock Text="Quiet" FontWeight="SemiBold"/><TextBlock Text="Low noise" Margin="0,3,0,0" Style="{StaticResource MutedText}"/></StackPanel>
-                  </RadioButton>
-                  <RadioButton x:Name="BalancedChoice" Tag="Balanced" GroupName="Cooling" Checked="ChooseCoolingMode" Style="{StaticResource CoolingChoice}" AutomationProperties.Name="Balanced">
-                    <StackPanel><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" FontSize="18" Margin="0,1,0,7"/>
-                      <TextBlock Text="Balanced" FontWeight="SemiBold"/><TextBlock Text="Everyday cooling" Margin="0,3,0,0" Style="{StaticResource MutedText}"/></StackPanel>
-                  </RadioButton>
-                  <RadioButton x:Name="BoostChoice" Tag="Boost" GroupName="Cooling" Checked="ChooseCoolingMode" Style="{StaticResource CoolingChoice}" AutomationProperties.Name="Boost">
-                    <StackPanel><TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" Foreground="#FFD297" FontSize="18" Margin="0,1,0,7"/>
-                      <TextBlock Text="Boost" FontWeight="SemiBold"/><TextBlock Text="More airflow" Margin="0,3,0,0" Style="{StaticResource MutedText}"/></StackPanel>
-                  </RadioButton>
-                  <RadioButton x:Name="ManualChoice" Tag="Manual" GroupName="Cooling" Checked="ChooseCoolingMode" Style="{StaticResource CoolingChoice}" AutomationProperties.Name="Manual">
-                    <StackPanel><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" Foreground="#AFCBFB" FontSize="18" Margin="0,1,0,7"/>
-                      <TextBlock Text="Manual" FontWeight="SemiBold"/><TextBlock Text="Fixed speed" Margin="0,3,0,0" Style="{StaticResource MutedText}"/></StackPanel>
-                  </RadioButton>
-                </UniformGrid>
-                <StackPanel x:Name="ManualControls" Visibility="Collapsed" Margin="0,12,0,0">
-                  <TextBlock x:Name="ManualSpeedLabel" FontWeight="SemiBold"/>
-                  <Slider x:Name="ManualSpeed" Minimum="300" Maximum="2800" Value="1200" TickFrequency="100"
-                          IsSnapToTickEnabled="True" LargeChange="500" SmallChange="100" ValueChanged="ChangeManualSpeed"
-                          AutomationProperties.Name="Manual cooler speed in RPM"/>
-                </StackPanel>
-                <DockPanel Margin="0,12,0,0">
-                  <Button x:Name="StartControl" DockPanel.Dock="Right" Content="_Apply Balanced" Style="{StaticResource Primary}"
-                          Click="StartFan" Margin="12,0,0,0"/>
-                  <TextBlock x:Name="CoolingModeHint" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel x:Name="CoolingCpuRequired" Visibility="Collapsed" Margin="0,8,0,0">
-                  <Button x:Name="CoolingSensorHelp" DockPanel.Dock="Right" Content="Check _Sensors" Click="OpenCoolingSensorHelp"
-                          Margin="10,0,0,0"/>
-                  <TextBlock Text="Automatic presets need a CPU temperature. You can still set the speed with Manual."
-                             Style="{StaticResource MutedText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                </DockPanel>
+                <Border x:Name="ManualControls" Visibility="Collapsed" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="18,13,18,11">
+                  <StackPanel>
+                    <DockPanel>
+                      <TextBlock x:Name="ManualSpeedLabel" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                      <TextBlock Text="Speed"/>
+                    </DockPanel>
+                    <Slider x:Name="ManualSpeed" Minimum="300" Maximum="2800" Value="1200" TickFrequency="100"
+                            IsSnapToTickEnabled="True" LargeChange="500" SmallChange="100" ValueChanged="ChangeManualSpeed"
+                            Margin="0,7,0,0" AutomationProperties.Name="Manual cooler speed in RPM"/>
+                  </StackPanel>
+                </Border>
+                <HeaderedContentControl x:Name="CoolingModeRow" Style="{StaticResource SettingRow}" BorderThickness="0">
+                  <WrapPanel>
+                    <Button x:Name="CoolingHelp" Click="OpenCoolingHelp" Visibility="Collapsed" Margin="0,0,8,0"/>
+                    <Button x:Name="StartControl" Content="_Apply Balanced" Style="{StaticResource Primary}" Click="StartFan" Margin="0"/>
+                  </WrapPanel>
+                </HeaderedContentControl>
+                <HeaderedContentControl x:Name="CoolingCpuRequired" Style="{StaticResource SettingRow}" Visibility="Collapsed"
+                                        Header="No CPU temperature" Tag="Quiet, Balanced and Boost need one. Manual works without it.">
+                  <Button x:Name="CoolingSensorHelp" Content="Check _Sensors" Click="OpenCoolingSensorHelp" Margin="0"/>
+                </HeaderedContentControl>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}" Padding="17,11" Margin="0,0,0,10">
+            <DockPanel Margin="2,12,0,8">
+              <ComboBox x:Name="HistoryRange" Width="127" SelectedIndex="1" DockPanel.Dock="Right"
+                        AutomationProperties.Name="Cooling history time range" SelectionChanged="ChangeHistoryRange">
+                <ComboBoxItem Tag="1" Content="60 seconds"/><ComboBoxItem Tag="5" Content="5 minutes"/>
+                <ComboBoxItem Tag="30" Content="30 minutes"/><ComboBoxItem Tag="120" Content="2 hours"/>
+                <ComboBoxItem Tag="360" Content="6 hours"/><ComboBoxItem Tag="1440" Content="24 hours"/>
+              </ComboBox>
+              <TextBlock Text="History" Style="{StaticResource GroupTitle}" VerticalAlignment="Center" Margin="0"/>
+            </DockPanel>
+            <Border Style="{StaticResource Card}" Padding="16,12,16,8">
               <StackPanel>
-                <DockPanel Margin="0,0,0,5">
-                  <ComboBox x:Name="HistoryRange" Width="127" SelectedIndex="1" DockPanel.Dock="Right"
-                            AutomationProperties.Name="Cooling history time range" SelectionChanged="ChangeHistoryRange">
-                    <ComboBoxItem Tag="1" Content="60 seconds"/><ComboBoxItem Tag="5" Content="5 minutes"/>
-                    <ComboBoxItem Tag="30" Content="30 minutes"/><ComboBoxItem Tag="120" Content="2 hours"/>
-                    <ComboBoxItem Tag="360" Content="6 hours"/><ComboBoxItem Tag="1440" Content="24 hours"/>
-                  </ComboBox>
-                  <TextBlock Text="Cooling history" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0"/>
-                </DockPanel>
-                <WrapPanel Margin="2,2,0,4">
-                  <TextBlock Text="●  Cooler RPM" Foreground="#5BDEBD" Margin="0,0,18,0"/>
-                  <TextBlock Text="●  CPU temperature" Foreground="#FFB06A" Margin="0,0,18,0"/>
-                  <TextBlock Text="●  GPU temperature" Foreground="#84A9FF"/>
+                <WrapPanel Margin="2,0,0,4">
+                  <Ellipse Style="{StaticResource SeriesDot}" Fill="{StaticResource RpmSeries}"/>
+                  <TextBlock Text="Cooler speed (RPM)" Style="{StaticResource MutedText}" Margin="0,0,20,0"/>
+                  <Ellipse Style="{StaticResource SeriesDot}" Fill="{StaticResource CpuSeries}"/>
+                  <TextBlock Text="CPU temperature" Style="{StaticResource MutedText}" Margin="0,0,20,0"/>
+                  <Ellipse Style="{StaticResource SeriesDot}" Fill="{StaticResource GpuSeries}"/>
+                  <TextBlock Text="GPU temperature" Style="{StaticResource MutedText}"/>
                 </WrapPanel>
-                <local:CoolingHistoryChart x:Name="SpeedHistory" Height="174" Focusable="True"
+                <local:CoolingHistoryChart x:Name="SpeedHistory" Height="176" Focusable="True"
                     AutomationProperties.Name="Cooling history for RPM and temperatures"
                     AutomationProperties.HelpText="Use the left and right arrows to inspect readings. Home selects the oldest reading. End follows the latest."
                     AutomationProperties.ItemStatus="{Binding KeyboardReading, RelativeSource={RelativeSource Self}}"/>
@@ -143,94 +163,81 @@
                 </TextBlock>
               </StackPanel>
             </Border>
-            <Expander x:Name="SimulationInputs" Header="Simulation inputs" Visibility="Collapsed" Padding="10,0">
-              <StackPanel Margin="0,8,0,0">
-                <TextBlock x:Name="DemoCpuLabel"/>
-                <Slider x:Name="DemoCpu" Minimum="25" Maximum="105" Value="54" IsSnapToTickEnabled="True" TickFrequency="1" AutomationProperties.Name="Simulated CPU temperature"/>
-                <TextBlock x:Name="DemoGpuLabel"/>
-                <Slider x:Name="DemoGpu" Minimum="25" Maximum="105" Value="47" IsSnapToTickEnabled="True" TickFrequency="1" AutomationProperties.Name="Simulated GPU temperature"/>
-                <CheckBox x:Name="DemoSensorLoss" Content="Simulate CPU sensor loss"/>
-                <CheckBox x:Name="DemoGpuLoss" Content="Simulate GPU sensor loss"/>
-              </StackPanel>
-            </Expander>
+            <Border x:Name="SimulationCard" Style="{StaticResource Card}" Padding="12,10" Margin="0,12,0,0" Visibility="Collapsed">
+              <Expander x:Name="SimulationInputs" Header="Simulation inputs">
+                <StackPanel Margin="6,10,6,2">
+                  <TextBlock x:Name="DemoCpuLabel"/>
+                  <Slider x:Name="DemoCpu" Minimum="25" Maximum="105" Value="54" IsSnapToTickEnabled="True" TickFrequency="1" AutomationProperties.Name="Simulated CPU temperature"/>
+                  <TextBlock x:Name="DemoGpuLabel" Margin="0,8,0,0"/>
+                  <Slider x:Name="DemoGpu" Minimum="25" Maximum="105" Value="47" IsSnapToTickEnabled="True" TickFrequency="1" AutomationProperties.Name="Simulated GPU temperature"/>
+                  <CheckBox x:Name="DemoSensorLoss" Content="Simulate CPU sensor loss"/>
+                  <CheckBox x:Name="DemoGpuLoss" Content="Simulate GPU sensor loss"/>
+                </StackPanel>
+              </Expander>
+            </Border>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="LightingPage" Header="_Lighting">
+      <TabItem x:Name="LightingPage" Header="_Lighting" Tag="&#xE706;">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <Grid Margin="0,0,5,3">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="15"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <TextBlock Text="Lighting" Style="{StaticResource PageTitle}" Grid.ColumnSpan="3"/>
             <StackPanel x:Name="LightingEditor" Grid.Row="1">
-              <Border Style="{StaticResource Card}" Padding="15" Margin="0,0,0,12">
+              <TextBlock Text="Presets" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
+              <ListBox x:Name="LightingLooks" SelectionChanged="ChooseLightingPreset" Background="Transparent" BorderThickness="0" Padding="0"
+                       AutomationProperties.Name="Lighting presets" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       ItemContainerStyle="{StaticResource LightingTile}">
+                <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Margin="0,0,-7,0"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel ToolTip="{Binding Name}">
+                      <Border Height="10" Background="{Binding Swatch}" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Line}"/>
+                      <TextBlock Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
+                      <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="Customise" Style="{StaticResource GroupTitle}" Margin="2,11,0,8"/>
+              <Border Style="{StaticResource SettingsCard}">
                 <StackPanel>
-                  <TextBlock Text="Lighting presets" Style="{StaticResource SectionTitle}"/>
-                  <ListBox x:Name="LightingLooks" SelectionChanged="ChooseLightingPreset" Background="Transparent" BorderThickness="0"
-                           AutomationProperties.Name="Lighting presets" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                           ItemContainerStyle="{StaticResource LightingTile}">
-                    <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
-                      <DataTemplate>
-                        <StackPanel ToolTip="{Binding Name}">
-                          <Border Height="10" Background="{Binding Swatch}" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Line}"/>
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
-                          <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="NoWrap"/>
-                        </StackPanel>
-                      </DataTemplate>
-                    </ListBox.ItemTemplate>
-                  </ListBox>
+                  <CheckBox x:Name="LightingEnabled" Style="{StaticResource SwitchRow}" BorderThickness="0" Content="Lights" Checked="ChangeLighting" Unchecked="ChangeLighting"/>
+                  <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Effect">
+                    <ComboBox x:Name="LightEffect" Width="160" SelectionChanged="ChangeLighting" AutomationProperties.Name="Lighting effect">
+                      <ComboBoxItem Content="Solid"/><ComboBoxItem Content="Breathing"/><ComboBoxItem Content="Gradient"/><ComboBoxItem Content="Chase"/>
+                    </ComboBox>
+                  </HeaderedContentControl>
+                  <HeaderedContentControl x:Name="ColorControls" Style="{StaticResource SettingRow}" Header="Colour"
+                                          Tag="{Binding SelectedItem.Name, ElementName=LightColor}">
+                    <ListBox x:Name="LightColor" SelectionChanged="ChangeLighting" Background="Transparent" BorderThickness="0" Padding="0"
+                             ItemContainerStyle="{StaticResource ColourSwatch}" AutomationProperties.Name="Cooler colour">
+                      <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    </ListBox>
+                  </HeaderedContentControl>
+                  <HeaderedContentControl x:Name="LightSpeedRow" Style="{StaticResource SettingRow}" Header="Effect speed">
+                    <ComboBox x:Name="LightSpeed" Width="160" SelectionChanged="ChangeLighting" AutomationProperties.Name="Effect speed">
+                      <ComboBoxItem Content="Cooler default"/><ComboBoxItem Content="Level 1"/><ComboBoxItem Content="Level 2"/>
+                      <ComboBoxItem Content="Level 3"/><ComboBoxItem Content="Level 4"/>
+                    </ComboBox>
+                  </HeaderedContentControl>
+                  <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Save as a preset">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBox x:Name="LightingPresetName" Width="160" MaxLength="32" VerticalContentAlignment="Center"
+                               AutomationProperties.Name="Custom lighting preset name" ToolTip="Name for your lighting preset"/>
+                      <Button Content="Save" Click="SaveLighting" Margin="8,0,0,0" AutomationProperties.Name="Save lighting preset"/>
+                    </StackPanel>
+                  </HeaderedContentControl>
                 </StackPanel>
               </Border>
-              <Border Style="{StaticResource Card}" Padding="15">
-                <Expander x:Name="LightingCustomize" Header="Customize lighting">
-                  <StackPanel Margin="0,8,0,0">
-                    <CheckBox x:Name="LightingEnabled" Content="Lights on" Checked="ChangeLighting" Unchecked="ChangeLighting"/>
-                    <UniformGrid Columns="2">
-                      <StackPanel Margin="0,0,5,0">
-                        <TextBlock Text="Effect" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="LightEffect" SelectionChanged="ChangeLighting" AutomationProperties.Name="Lighting effect">
-                          <ComboBoxItem Content="Solid"/><ComboBoxItem Content="Breathing"/><ComboBoxItem Content="Gradient"/><ComboBoxItem Content="Chase"/>
-                        </ComboBox>
-                      </StackPanel>
-                      <StackPanel Margin="5,0,0,0">
-                        <TextBlock Text="Effect speed" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="LightSpeed" SelectionChanged="ChangeLighting" AutomationProperties.Name="Effect speed">
-                          <ComboBoxItem Content="Cooler default"/><ComboBoxItem Content="Level 1"/><ComboBoxItem Content="Level 2"/>
-                          <ComboBoxItem Content="Level 3"/><ComboBoxItem Content="Level 4"/>
-                        </ComboBox>
-                      </StackPanel>
-                    </UniformGrid>
-                    <StackPanel x:Name="ColorControls">
-                      <TextBlock Text="Cooler colour" Style="{StaticResource FieldLabel}"/>
-                      <ListBox x:Name="LightColor" SelectionChanged="ChangeLighting" Background="Transparent" BorderThickness="0" AutomationProperties.Name="Cooler colour">
-                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate>
-                          <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                              <Border Width="9" Height="9" Background="{Binding Swatch}" CornerRadius="5" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                              <TextBlock Text="{Binding Name}"/>
-                            </StackPanel>
-                          </DataTemplate>
-                        </ListBox.ItemTemplate>
-                      </ListBox>
-                    </StackPanel>
-                    <Separator Margin="0,9,0,8" Background="{DynamicResource Line}"/>
-                    <TextBlock Text="Preset name" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
-                    <DockPanel LastChildFill="True">
-                      <Button DockPanel.Dock="Right" Content="Save preset" Click="SaveLighting" Margin="7,0,0,0"/>
-                      <TextBox x:Name="LightingPresetName" MaxLength="32" AutomationProperties.Name="Custom lighting preset name" ToolTip="Name for your lighting preset"/>
-                    </DockPanel>
-                    <Button x:Name="RemoveLightingButton" Content="Remove saved preset" HorizontalAlignment="Left" Click="RemoveLightingPreset"
-                            Visibility="Collapsed" Margin="0,8,0,0"/>
-                  </StackPanel>
-                </Expander>
-              </Border>
+              <Button x:Name="RemoveLightingButton" Content="Remove saved preset" HorizontalAlignment="Left" Click="RemoveLightingPreset"
+                      Visibility="Collapsed" Margin="0,10,0,0"/>
             </StackPanel>
             <Border x:Name="LightingPreviewCard" Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}" BorderBrush="{DynamicResource AccentBorder}" VerticalAlignment="Top">
               <StackPanel>
-                <TextBlock x:Name="LightingLookTitle" Text="Lighting preview" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
-                <TextBlock x:Name="LightingLookDetail" Style="{StaticResource MutedText}" Margin="0,0,0,10"/>
+                <TextBlock x:Name="LightingLookTitle" Text="Lighting preview" Style="{StaticResource SectionTitle}" Margin="0,0,0,2"/>
+                <TextBlock x:Name="LightingLookDetail" Style="{StaticResource MutedText}" Margin="0,0,0,12"/>
                 <Border CornerRadius="12" Padding="5" Background="{DynamicResource LightStage}">
                   <Viewbox MaxWidth="410" StretchDirection="Both">
                     <Grid Width="330" Height="196">
@@ -298,12 +305,14 @@
                     </Grid>
                   </Viewbox>
                 </Border>
-                <TextBlock Text="Preview only. Select Apply to update the cooler." Style="{StaticResource MutedText}" Margin="0,7,0,0"/>
-                <TextBlock x:Name="BrightnessLabel" Text="Brightness" Style="{StaticResource FieldLabel}" Margin="0,14,0,3"/>
+                <DockPanel Margin="0,16,0,5">
+                  <TextBlock x:Name="BrightnessLabel" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                  <TextBlock Text="Brightness"/>
+                </DockPanel>
                 <Slider x:Name="Brightness" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
                         ValueChanged="ChangeLighting" AutomationProperties.Name="Lighting brightness"/>
-                <TextBlock x:Name="LightingDeviceStatus" Style="{StaticResource MutedText}" Margin="0,10,0,9"/>
-                <WrapPanel>
+                <TextBlock x:Name="LightingDeviceStatus" Style="{StaticResource MutedText}" Margin="0,12,0,10"/>
+                <WrapPanel Margin="0,0,0,-6">
                   <Button x:Name="ApplyLighting" Content="_Apply to cooler" Style="{StaticResource Primary}" Click="ApplyRgb" IsEnabled="False"/>
                   <Button x:Name="ReadLightingButton" Content="Load from cooler" Click="LoadDeviceLighting" IsEnabled="False"/>
                 </WrapPanel>
@@ -312,173 +321,223 @@
           </Grid>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="SensorsPage" Header="_Sensors" PreviewKeyDown="SensorSearchShortcut">
+      <TabItem x:Name="SensorsPage" Header="_Sensors" Tag="&#xE9D9;" PreviewKeyDown="SensorSearchShortcut">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <TextBlock Text="Sensors" Style="{StaticResource PageTitle}"/>
-          <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,-10,14">
-            <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource AccentBorder}" Margin="0,0,10,0" Padding="15,10">
+          <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,-10,12">
+            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="18,12">
               <DockPanel>
-                <TextBlock x:Name="SensorCpuValue" DockPanel.Dock="Right" Style="{StaticResource Metric}" Foreground="{DynamicResource Accent}" Margin="10,0,0,0"/>
+                <TextBlock x:Name="SensorCpuValue" DockPanel.Dock="Right" Style="{StaticResource Metric}" VerticalAlignment="Center" Margin="10,0,0,2"/>
                 <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="CPU cooling input" FontWeight="SemiBold"/>
-                  <TextBlock x:Name="SensorCpuCaption" Style="{StaticResource MutedText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                  <StackPanel Orientation="Horizontal">
+                    <Ellipse Style="{StaticResource SeriesDot}" Fill="{StaticResource CpuSeries}"/>
+                    <TextBlock Text="CPU temperature"/>
+                  </StackPanel>
+                  <TextBlock x:Name="SensorCpuCaption" Style="{StaticResource MutedText}" Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
               </DockPanel>
             </Border>
-            <Border Style="{StaticResource Card}" BorderBrush="#3B5D63" Margin="0,0,10,0" Padding="15,10">
+            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="18,12">
               <DockPanel>
-                <TextBlock x:Name="SensorGpuValue" DockPanel.Dock="Right" Style="{StaticResource Metric}" Foreground="{DynamicResource Secondary}" Margin="10,0,0,0"/>
+                <TextBlock x:Name="SensorGpuValue" DockPanel.Dock="Right" Style="{StaticResource Metric}" VerticalAlignment="Center" Margin="10,0,0,2"/>
                 <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="GPU cooling input" FontWeight="SemiBold"/>
-                  <TextBlock x:Name="SensorGpuCaption" Style="{StaticResource MutedText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                  <StackPanel Orientation="Horizontal">
+                    <Ellipse Style="{StaticResource SeriesDot}" Fill="{StaticResource GpuSeries}"/>
+                    <TextBlock Text="GPU temperature"/>
+                  </StackPanel>
+                  <TextBlock x:Name="SensorGpuCaption" Style="{StaticResource MutedText}" Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
               </DockPanel>
             </Border>
           </UniformGrid>
-          <Border x:Name="CpuAccessNotice" Grid.Row="2" Style="{StaticResource Card}" Margin="0,0,0,11"
-                  Padding="15,10" BorderBrush="{DynamicResource AccentBorder}" Visibility="Collapsed">
+          <Border x:Name="CpuAccessNotice" Grid.Row="2" Style="{StaticResource Card}" Margin="0,0,0,12"
+                  Padding="18,11" BorderBrush="{DynamicResource AccentBorder}" Visibility="Collapsed">
             <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{DynamicResource Warning}"
+                         VerticalAlignment="Center" Margin="0,0,14,0"/>
               <Button x:Name="SensorAccessSettings" DockPanel.Dock="Right" Content="Sensor access settings"
                       Click="OpenSensorAccessSettings" VerticalAlignment="Center" Margin="12,0,0,0"/>
-              <StackPanel>
-                <TextBlock Text="CPU temperature unavailable" FontWeight="SemiBold"/>
-                <TextBlock x:Name="CpuAccessHelp" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="CPU temperature unavailable"/>
+                <TextBlock x:Name="CpuAccessHelp" Style="{StaticResource MutedText}" Margin="0,3,0,0"/>
               </StackPanel>
             </DockPanel>
           </Border>
-          <WrapPanel Grid.Row="3" Margin="0,0,0,6">
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,5">
-              <Label Content="_Search" Target="{Binding ElementName=SensorSearch}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Padding="0,0,9,0"/>
-              <TextBox x:Name="SensorSearch" TextChanged="ChangeSensorSearch" Width="190" VerticalContentAlignment="Center"
-                       AutomationProperties.Name="Search sensors" AutomationProperties.AcceleratorKey="Ctrl+F"
-                       ToolTip="Ctrl+F to search, Esc to clear"/>
-              <Button x:Name="ClearSensorSearch" Content="Clear" Click="ClearSearch" Margin="6,0,0,0" Visibility="Collapsed"/>
-            </StackPanel>
-            <CheckBox x:Name="TemperaturesOnly" Content="Temperatures only" IsChecked="True"
-                      Checked="ChangeReadingType" Unchecked="ChangeReadingType" VerticalAlignment="Center" Margin="0,0,12,5"/>
-            <ComboBox x:Name="ComponentFilter" Width="168" Margin="0,0,0,5"
-                      AutomationProperties.Name="Filter readings by component" SelectionChanged="ChangeFilter">
-              <ComboBoxItem Content="All components"/><ComboBoxItem Content="CPU"/><ComboBoxItem Content="GPU"/>
-              <ComboBoxItem Content="Memory"/><ComboBoxItem Content="Motherboard"/><ComboBoxItem Content="Storage"/>
-            </ComboBox>
-          </WrapPanel>
-          <DataGrid x:Name="ReadingsGrid" Grid.Row="4" AutoGenerateColumns="False" IsReadOnly="True" CanUserReorderColumns="False"
-                    CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="31"
-                    Background="{DynamicResource Panel}" RowBackground="{DynamicResource Panel}" AlternatingRowBackground="{DynamicResource Sidebar}"
-                    BorderBrush="{DynamicResource Line}" Foreground="{DynamicResource Text}" EnableRowVirtualization="True">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Component" Binding="{Binding Component}" Width="104"/>
-              <DataGridTextColumn Header="Hardware" Binding="{Binding Hardware}" Width="2*"/>
-              <DataGridTextColumn Header="Sensor" Binding="{Binding Name}" Width="2*"/>
-              <DataGridTextColumn Header="Reading" Binding="{Binding Display}" Width="114"/>
-            </DataGrid.Columns>
-          </DataGrid>
-          <TextBlock x:Name="SensorCount" Grid.Row="5" Margin="0,9,0,0" Style="{StaticResource MutedText}"/>
+          <DockPanel Grid.Row="3" Margin="2,6,0,8">
+            <WrapPanel DockPanel.Dock="Right">
+              <CheckBox x:Name="TemperaturesOnly" Content="Temperatures only" IsChecked="True"
+                        Checked="ChangeReadingType" Unchecked="ChangeReadingType" VerticalAlignment="Center" Margin="0,0,14,0"/>
+              <ComboBox x:Name="ComponentFilter" Width="150" Margin="0,0,8,0"
+                        AutomationProperties.Name="Filter readings by component" SelectionChanged="ChangeFilter">
+                <ComboBoxItem Content="All components"/><ComboBoxItem Content="CPU"/><ComboBoxItem Content="GPU"/>
+                <ComboBoxItem Content="Memory"/><ComboBoxItem Content="Motherboard"/><ComboBoxItem Content="Storage"/>
+              </ComboBox>
+              <Grid Width="190">
+                <TextBox x:Name="SensorSearch" TextChanged="ChangeSensorSearch" VerticalContentAlignment="Center" MinHeight="36" Padding="29,5,30,5"
+                         AutomationProperties.Name="Search sensors" AutomationProperties.AcceleratorKey="Ctrl+F"
+                         ToolTip="Ctrl+F to search, Esc to clear"/>
+                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"
+                           VerticalAlignment="Center" Margin="11,0,0,0"/>
+                <TextBlock Text="Search" IsHitTestVisible="False" VerticalAlignment="Center" Margin="34,0,0,1">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Text, ElementName=SensorSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <Button x:Name="ClearSensorSearch" Click="ClearSearch" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                        Padding="7,6" Background="Transparent" BorderBrush="Transparent" Visibility="Collapsed" AutomationProperties.Name="Clear search">
+                  <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
+                </Button>
+              </Grid>
+            </WrapPanel>
+            <TextBlock Text="All readings" Style="{StaticResource GroupTitle}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+          </DockPanel>
+          <Border Grid.Row="4" Style="{StaticResource SettingsCard}" Padding="1,4,1,6">
+            <DataGrid x:Name="ReadingsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserReorderColumns="False"
+                      CanUserSortColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="37" BorderThickness="0"
+                      HorizontalGridLinesBrush="{DynamicResource Line}" Background="Transparent" RowBackground="Transparent"
+                      Foreground="{DynamicResource Text}" EnableRowVirtualization="True" AutomationProperties.Name="Sensor readings">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Sensor" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource GridText}"/>
+                <DataGridTextColumn Header="Hardware" Binding="{Binding Hardware}" Width="2*" ElementStyle="{StaticResource GridMutedText}"/>
+                <DataGridTextColumn Header="Component" Binding="{Binding Component}" Width="118" ElementStyle="{StaticResource GridMutedText}"/>
+                <DataGridTextColumn Header="Reading" Binding="{Binding Display}" Width="124" ElementStyle="{StaticResource GridText}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+          <TextBlock x:Name="SensorCount" Grid.Row="5" Margin="2,9,0,0" Style="{StaticResource MutedText}"/>
         </Grid>
       </TabItem>
-      <TabItem x:Name="FanPage" Header="Custom _curves">
+      <TabItem x:Name="FanPage" Header="Custom _curves" Tag="&#xE9D2;">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,14">
             <ComboBox x:Name="ProfilesList" DockPanel.Dock="Right" Width="215" Margin="8,0,0,0"
                       AutomationProperties.Name="Saved profile" SelectionChanged="SelectProfile"/>
-            <TextBlock Text="Saved profile" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource MutedText}"/>
+            <TextBlock Text="Profile" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource MutedText}"/>
             <TextBlock Text="Custom curves" Style="{StaticResource PageTitle}" Margin="0"/>
           </DockPanel>
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <Grid Margin="0,0,6,4">
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Grid.ColumnDefinitions><ColumnDefinition Width="1.32*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Border x:Name="CurveEditorCard" Style="{StaticResource Card}" VerticalAlignment="Top" BorderBrush="{DynamicResource AccentBorder}" Padding="16,13">
-                <StackPanel>
-                  <TextBlock x:Name="CurveTitle" Text="Fan curve" Style="{StaticResource SectionTitle}"/>
-                  <TextBlock x:Name="FixedHint" Text="Fixed speed holds the RPM you enter in Profile settings." Style="{StaticResource MutedText}"/>
-                  <StackPanel x:Name="GraphHost">
-                    <Border Background="{DynamicResource Sidebar}" CornerRadius="8" Padding="9,6" Margin="0,0,0,7">
-                      <local:CurveChart x:Name="CurvePlot" Height="158" AutomationProperties.Name="Fan curve chart"/>
-                    </Border>
-                    <DockPanel Margin="0,0,0,7">
+              <StackPanel x:Name="CurveEditorCard" VerticalAlignment="Top">
+                <TextBlock x:Name="CurveTitle" Text="Fan curve" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
+                <Border x:Name="FixedHint" Style="{StaticResource Card}">
+                  <TextBlock Text="Holds one speed at every temperature. Set it under Profile." Style="{StaticResource MutedText}"/>
+                </Border>
+                <Border x:Name="GraphHost" Style="{StaticResource Card}" BorderBrush="{DynamicResource AccentBorder}" Padding="16,14,16,10">
+                  <StackPanel>
+                    <local:CurveChart x:Name="CurvePlot" Height="215" AutomationProperties.Name="Fan curve chart"/>
+                    <DockPanel Margin="0,9,0,5">
                       <TextBlock x:Name="CurveEstimate" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" DockPanel.Dock="Right" Margin="9,0,0,0"/>
-                      <TextBlock Text="Test temperature" Style="{StaticResource MutedText}"/>
+                      <TextBlock Text="Test a temperature"/>
                     </DockPanel>
                     <Slider x:Name="CurvePreviewTemperature" Minimum="0" Maximum="120" Value="65" TickFrequency="1"
-                            IsSnapToTickEnabled="True" ValueChanged="ChangePreviewTemperature" Margin="0,0,0,9"
+                            IsSnapToTickEnabled="True" ValueChanged="ChangePreviewTemperature"
                             AutomationProperties.Name="Curve test temperature in Celsius"/>
                   </StackPanel>
-                  <StackPanel x:Name="CurveEditors">
-                    <local:CurveEditor x:Name="SharedCurve" PointsChanged="ChangeCurve"/>
-                    <StackPanel x:Name="SeparateCurveEditors">
-                      <ComboBox x:Name="CurveSensor" AutomationProperties.Name="Select curve to edit" SelectedIndex="0" SelectionChanged="ChangeCurveEditor">
-                        <ComboBoxItem Content="CPU curve"/><ComboBoxItem Content="GPU curve"/>
-                      </ComboBox>
-                      <Grid Margin="0,8,0,0">
+                </Border>
+                <StackPanel x:Name="CurveEditors">
+                  <DockPanel Margin="2,16,0,8">
+                    <ComboBox x:Name="CurveSensor" DockPanel.Dock="Right" Width="130" AutomationProperties.Name="Select curve to edit" SelectedIndex="0"
+                              SelectionChanged="ChangeCurveEditor">
+                      <ComboBoxItem Content="CPU curve"/><ComboBoxItem Content="GPU curve"/>
+                    </ComboBox>
+                    <TextBlock Text="Points" Style="{StaticResource GroupTitle}" VerticalAlignment="Center" Margin="0"/>
+                  </DockPanel>
+                  <Border Style="{StaticResource SettingsCard}" Padding="1,4,1,10">
+                    <Grid>
+                      <local:CurveEditor x:Name="SharedCurve" PointsChanged="ChangeCurve"/>
+                      <Grid x:Name="SeparateCurveEditors">
                         <local:CurveEditor x:Name="CpuCurve" PointsChanged="ChangeCurve"/>
                         <local:CurveEditor x:Name="GpuCurve" PointsChanged="ChangeCurve" Visibility="Collapsed"/>
                       </Grid>
-                    </StackPanel>
-                  </StackPanel>
+                    </Grid>
+                  </Border>
                 </StackPanel>
-              </Border>
-              <Border x:Name="ProfileSettingsCard" Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top" Padding="16,13">
-                <StackPanel>
-                  <TextBlock Text="Profile settings" Style="{StaticResource SectionTitle}"/>
-                  <TextBlock Text="Name" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
-                  <TextBox x:Name="ProfileName" MaxLength="64" TextChanged="ChangeProfileDraft" AutomationProperties.Name="Profile name"/>
-                  <TextBlock Text="Fan mode" Style="{StaticResource FieldLabel}"/>
-                  <ComboBox x:Name="FanModeList" AutomationProperties.Name="Fan mode" SelectionChanged="ChangeFanMode">
-                    <ComboBoxItem Content="Fixed RPM"/><ComboBoxItem Content="Shared curve"/><ComboBoxItem Content="Separate CPU and GPU curves"/>
-                  </ComboBox>
-                  <StackPanel x:Name="FixedEditor">
-                    <TextBlock Text="Fixed RPM" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="FixedRpm" TextChanged="ChangeProfileDraft" AutomationProperties.Name="Fixed RPM"/>
+              </StackPanel>
+              <StackPanel x:Name="ProfileSettingsCard" Grid.Column="2" VerticalAlignment="Top">
+                <TextBlock Text="Profile" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
+                <Border Style="{StaticResource SettingsCard}">
+                  <StackPanel>
+                    <HeaderedContentControl Style="{StaticResource SettingRow}" BorderThickness="0" Header="Name">
+                      <TextBox x:Name="ProfileName" Width="190" MaxLength="64" TextChanged="ChangeProfileDraft" AutomationProperties.Name="Profile name"/>
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Type">
+                      <ComboBox x:Name="FanModeList" Width="190" AutomationProperties.Name="Fan mode" SelectionChanged="ChangeFanMode">
+                        <ComboBoxItem Content="Fixed speed"/><ComboBoxItem Content="Shared curve"/><ComboBoxItem Content="CPU and GPU curves"/>
+                      </ComboBox>
+                    </HeaderedContentControl>
+                    <HeaderedContentControl x:Name="FixedEditor" Style="{StaticResource SettingRow}" Header="Speed (RPM)">
+                      <TextBox x:Name="FixedRpm" Width="90" TextChanged="ChangeProfileDraft" AutomationProperties.Name="Fixed RPM"/>
+                    </HeaderedContentControl>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="18,13,10,7">
+                      <WrapPanel>
+                        <Button x:Name="CustomStart" Content="_Apply profile" Style="{StaticResource Primary}" Click="StartFan"/>
+                        <Button Content="Sa_ve" Click="SaveProfile" AutomationProperties.Name="Save profile"/>
+                        <Button Content="Save as _new" Click="SaveNewProfile"/>
+                        <Button x:Name="RemoveProfile" Content="Remove" Click="DeleteProfile" AutomationProperties.Name="Remove profile"/>
+                      </WrapPanel>
+                    </Border>
                   </StackPanel>
-                  <WrapPanel Margin="0,13,0,3">
-                    <Button x:Name="CustomStart" Content="_Apply profile" Style="{StaticResource Primary}" Click="StartFan"/>
-                    <Button Content="_Save profile" Click="SaveProfile"/>
-                  </WrapPanel>
-                  <WrapPanel>
-                    <Button Content="Save as _new" Click="SaveNewProfile"/>
-                    <Button x:Name="RemoveProfile" Content="Remove" Click="DeleteProfile"/>
-                  </WrapPanel>
-                  <Separator Margin="0,6,0,7" Background="{DynamicResource Line}"/>
-                  <Expander Header="Sensor inputs and RPM limits">
-                    <StackPanel Margin="0,6,0,0">
-                      <UniformGrid Columns="2">
-                        <StackPanel Margin="0,0,6,0"><TextBlock Text="Minimum RPM" Style="{StaticResource FieldLabel}"/>
-                          <TextBox x:Name="MinimumRpm" TextChanged="ChangePreviewTemperature" AutomationProperties.Name="Minimum RPM"/></StackPanel>
-                        <StackPanel Margin="6,0,0,0"><TextBlock Text="Maximum RPM" Style="{StaticResource FieldLabel}"/>
-                          <TextBox x:Name="MaximumRpm" TextChanged="ChangePreviewTemperature" AutomationProperties.Name="Maximum RPM"/></StackPanel>
-                      </UniformGrid>
-                      <StackPanel x:Name="SharedEditor">
-                        <TextBlock Text="Temperature sensors" Style="{StaticResource FieldLabel}"/>
-                        <TextBlock Text="The hottest selected sensor drives the curve." Style="{StaticResource MutedText}" Margin="0,0,0,7"/>
-                        <ListBox x:Name="SharedSensors" SelectionMode="Multiple" MaxHeight="152" MinHeight="62" DisplayMemberPath="Caption" SelectionChanged="ChangeProfileDraft"
-                                 AutomationProperties.Name="Temperature sensors for the shared curve"/>
-                      </StackPanel>
-                      <StackPanel x:Name="SeparateEditor">
-                        <TextBlock Text="CPU temperature sensor" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="CpuSensor" DisplayMemberPath="Caption" SelectedValuePath="Id" SelectionChanged="ChangeProfileDraft" AutomationProperties.Name="CPU temperature sensor"/>
-                        <TextBlock Text="GPU temperature sensor" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="GpuSensor" DisplayMemberPath="Caption" SelectedValuePath="Id" SelectionChanged="ChangeProfileDraft" AutomationProperties.Name="GPU temperature sensor"/>
-                      </StackPanel>
-                    </StackPanel>
-                  </Expander>
-                  <Expander Header="Start from a preset" Margin="0,4,0,0">
-                    <WrapPanel Margin="0,8,0,0">
+                </Border>
+                <TextBlock Text="Start from a preset" Style="{StaticResource GroupTitle}"/>
+                <Border Style="{StaticResource Card}" Padding="18,13,10,7">
+                  <StackPanel>
+                    <TextBlock Text="Replaces the points and speed limits here. Nothing changes until you save or apply." Style="{StaticResource MutedText}" Margin="0,0,8,10"/>
+                    <WrapPanel>
                       <Button Content="Quiet" Tag="Quiet" Click="LoadCurvePreset"/>
                       <Button Content="Balanced" Tag="Balanced" Click="LoadCurvePreset"/>
                       <Button Content="Boost" Tag="Boost" Click="LoadCurvePreset"/>
                     </WrapPanel>
-                  </Expander>
+                  </StackPanel>
+                </Border>
+                <TextBlock Text="Speed limits" Style="{StaticResource GroupTitle}"/>
+                <Border Style="{StaticResource SettingsCard}">
+                  <StackPanel>
+                    <HeaderedContentControl Style="{StaticResource SettingRow}" BorderThickness="0" Header="Minimum (RPM)">
+                      <TextBox x:Name="MinimumRpm" Width="90" TextChanged="ChangePreviewTemperature" AutomationProperties.Name="Minimum RPM"/>
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Maximum (RPM)">
+                      <TextBox x:Name="MaximumRpm" Width="90" TextChanged="ChangePreviewTemperature" AutomationProperties.Name="Maximum RPM"/>
+                    </HeaderedContentControl>
+                  </StackPanel>
+                </Border>
+                <StackPanel x:Name="SharedEditor">
+                  <TextBlock Text="Temperature sensors" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource Card}" Padding="8,11,8,8">
+                    <StackPanel>
+                      <TextBlock Text="The hottest selected sensor sets the speed." Style="{StaticResource MutedText}" Margin="10,0,10,7"/>
+                      <ListBox x:Name="SharedSensors" SelectionMode="Multiple" MaxHeight="190" DisplayMemberPath="Caption" SelectionChanged="ChangeProfileDraft"
+                               Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource CheckedItem}"
+                               AutomationProperties.Name="Temperature sensors for the shared curve"/>
+                    </StackPanel>
+                  </Border>
                 </StackPanel>
-              </Border>
+                <StackPanel x:Name="SeparateEditor">
+                  <TextBlock Text="Temperature sensors" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource Card}" Padding="18,6,18,16">
+                    <StackPanel>
+                      <TextBlock Text="CPU curve" Style="{StaticResource FieldLabel}"/>
+                      <ComboBox x:Name="CpuSensor" DisplayMemberPath="Caption" SelectedValuePath="Id" SelectionChanged="ChangeProfileDraft" AutomationProperties.Name="CPU temperature sensor"/>
+                      <TextBlock Text="GPU curve" Style="{StaticResource FieldLabel}"/>
+                      <ComboBox x:Name="GpuSensor" DisplayMemberPath="Caption" SelectedValuePath="Id" SelectionChanged="ChangeProfileDraft" AutomationProperties.Name="GPU temperature sensor"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
             </Grid>
           </ScrollViewer>
         </Grid>
       </TabItem>
-      <TabItem x:Name="SettingsPage" Header="Se_ttings">
+      <TabItem x:Name="SettingsPage" Header="Se_ttings" Tag="&#xE713;">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>

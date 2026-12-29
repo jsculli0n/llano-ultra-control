@@ -153,7 +153,7 @@ public partial class MainWindow
 
     private void UpdateLighting()
     {
-        BrightnessLabel.Text = $"Brightness  ·  {Brightness.Value:0}%";
+        BrightnessLabel.Text = $"{Brightness.Value:0}%";
         UpdateLightingActions();
         var effect = (LightingEffect)LightEffect.SelectedIndex;
         LightingLookTitle.Text = (LightingLooks.SelectedItem as LightingOption)?.Name ?? "Lighting preview";
@@ -162,7 +162,7 @@ public partial class MainWindow
             effect is LightingEffect.SolidColor or LightingEffect.Breathing ? $"{colour.Name} · {EffectName(effect)}" : EffectName(effect);
         bool gradient = effect is LightingEffect.ColorGradient or LightingEffect.ColorChase;
         ColorControls.Visibility = VisibilityFor(!gradient);
-        LightSpeed.IsEnabled = effect != LightingEffect.SolidColor;
+        LightSpeedRow.Visibility = VisibilityFor(effect != LightingEffect.SolidColor);
         StopLightingPreview();
         if (!IsVisible || WindowState == WindowState.Minimized || Navigation.SelectedItem != LightingPage || !lit)
         {
@@ -203,7 +203,7 @@ public partial class MainWindow
         LightingEffect.Breathing => "Breathing",
         LightingEffect.ColorGradient => "Gradient",
         LightingEffect.ColorChase => "Chase",
-        _ => "Solid colour"
+        _ => "Solid"
     };
 
     private void Pulse(TimeSpan duration) =>

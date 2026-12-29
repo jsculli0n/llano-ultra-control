@@ -51,7 +51,7 @@ public partial class MainWindow
         bool separate = FanModeList.SelectedIndex == (int)FanMode.SeparateCurves;
         FixedEditor.Visibility = FixedHint.Visibility = VisibilityFor(fixedMode);
         GraphHost.Visibility = CurveEditors.Visibility = VisibilityFor(!fixedMode);
-        SeparateEditor.Visibility = SeparateCurveEditors.Visibility = VisibilityFor(separate);
+        SeparateEditor.Visibility = SeparateCurveEditors.Visibility = CurveSensor.Visibility = VisibilityFor(separate);
         SharedEditor.Visibility = SharedCurve.Visibility = VisibilityFor(!fixedMode && !separate);
         CurveTitle.Text = fixedMode ? "Fixed speed" : "Fan curve";
         ChangeCurve(this, EventArgs.Empty);

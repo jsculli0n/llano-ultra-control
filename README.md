@@ -38,7 +38,7 @@ If the .NET 10 Desktop Runtime (x64) is already installed, use the [small portab
 2. Connect the cooler’s power adapter and USB data cable, then turn the cooler on.
 3. Open **Cooling**, choose a mode, and select **Apply**.
 
-With the MSI installation, select **Settings → General → Enable sensor and FPS access** and approve once in Windows to access supported CPU sensors and foreground-app FPS on demand. Temperature availability depends on your hardware and sensor drivers. Automatic presets require a readable CPU temperature. Manual speed, lighting, and power are available over USB.
+With the MSI installation, enable **Sensor and FPS access** in **Settings → General** and approve once in Windows to access supported CPU sensors and foreground-app FPS on demand. Temperature availability depends on your hardware and sensor drivers. Automatic presets require a readable CPU temperature. Manual speed, lighting, and power are available over USB.
 
 **Verified cooler:** V12 Ultra revision `1601` (USB ID `374A:B101`). The screenshots use sample readings in simulation. Llano Ultra Control is an independent project. It controls the external cooling pad while Windows and your laptop manage the internal fans and thermal protection.
 

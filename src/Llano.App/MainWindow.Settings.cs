@@ -76,12 +76,12 @@ public partial class MainWindow
     private void ChangeSettingsSection(object sender, SelectionChangedEventArgs e)
     {
         if (!initialized || !ReferenceEquals(e.Source, SettingsSections)) return;
-        int section = SettingsSections.SelectedIndex;
-        GeneralSettings.Visibility = VisibilityFor(section == 0);
-        UsbSettings.Visibility = VisibilityFor(section == 1);
-        DiagnosticSettings.Visibility = VisibilityFor(section == 2);
-        OverlaySettings.Visibility = VisibilityFor(section == 3);
-        AboutSettings.Visibility = VisibilityFor(section == 4);
+        object section = SettingsSections.SelectedItem;
+        GeneralSettings.Visibility = VisibilityFor(section == GeneralSection);
+        UsbSettings.Visibility = VisibilityFor(section == UsbSection);
+        OverlaySettings.Visibility = VisibilityFor(section == OverlaySection);
+        DiagnosticSettings.Visibility = VisibilityFor(section == DiagnosticSection);
+        AboutSettings.Visibility = VisibilityFor(section == AboutSection);
         SettingsScroll.ScrollToTop();
     }
 
@@ -120,7 +120,7 @@ public partial class MainWindow
             UpdateStatus.Text = comparison switch
             {
                 > 0 => $"Version {latest} is available.",
-                0 => "You have the latest release.",
+                0 => "You have the latest version.",
                 _ => $"The latest public release is {latest}. You’re running {ReleaseVersion}."
             };
             if (comparison > 0)
@@ -151,16 +151,16 @@ public partial class MainWindow
         catch (Win32Exception error)
         {
             Debug.WriteLine(error);
-            UpdateStatus.Text = "Couldn’t open the GitHub release in your browser.";
+            UpdateStatus.Text = "Couldn’t open the download page in your browser.";
         }
     }
 
     private void UpdateRecoveryHelp()
     {
-        UsbHelp.Text = simulate ? "Turn off Simulation in Diagnostics to send commands to the cooler." :
-            coolerStatus is { Powered: false } ? "Turn on the cooler here or hold its physical power button." :
-            cooler is null ? "Connect one V12 Ultra using its USB data cable and plug in its power adapter." :
-            coolerStatus is null ? usbReadFailure ?? "Waiting for the cooler to respond over USB." : "";
+        PowerRow.Tag = simulate ? "Turn off simulation mode under Diagnostics to control the cooler." :
+            coolerStatus is { Powered: false } ? "Turn it on here, or hold the power button on the cooler." :
+            cooler is null ? "Plug in the power adapter and connect one V12 Ultra with its USB data cable." :
+            coolerStatus is null ? usbReadFailure ?? "It hasn’t responded over USB yet." : "";
 
         string action = simulate ? "" : coolerStatus switch
         {
@@ -175,6 +175,6 @@ public partial class MainWindow
     private void OpenCoolingHelp(object sender, RoutedEventArgs e)
     {
         Navigation.SelectedItem = SettingsPage;
-        SettingsSections.SelectedIndex = 1;
+        SettingsSections.SelectedItem = UsbSection;
     }
 }

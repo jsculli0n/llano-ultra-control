@@ -381,6 +381,129 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="GroupTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="2,20,0,8"/>
+    </Style>
+    <Style x:Key="SettingsCard" TargetType="Border" BasedOn="{StaticResource Card}">
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style x:Key="RowStatus" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+      <Setter Property="Margin" Value="18,0,18,13"/>
+      <Style.Triggers>
+        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="RowDescription" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+      <Setter Property="Margin" Value="0,3,0,0"/>
+      <Style.Triggers>
+        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <!-- One settings row: Header is the label, Tag the description, Content the control on the right. -->
+    <Style x:Key="SettingRow" TargetType="HeaderedContentControl">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="HeaderedContentControl">
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="{TemplateBinding BorderThickness}" Padding="18,11">
+              <Grid MinHeight="36">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"/>
+                  <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource RowDescription}"/>
+                </StackPanel>
+                <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Margin="18,0,0,0"/>
+              </Grid>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- The same row as an on/off switch. Selecting anywhere in the row changes it. -->
+    <Style x:Key="SwitchRow" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="AutomationProperties.HelpText" Value="{Binding Tag, RelativeSource={RelativeSource Self}}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="{TemplateBinding BorderThickness}" Padding="18,11">
+              <Grid MinHeight="36">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                  <ContentPresenter x:Name="Label" RecognizesAccessKey="True"/>
+                  <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource RowDescription}"/>
+                </StackPanel>
+                <Border x:Name="Focus" Grid.Column="1" Margin="15,0,-3,0" Padding="2" BorderThickness="1" BorderBrush="Transparent"
+                        CornerRadius="13" VerticalAlignment="Center">
+                  <Border x:Name="Switch" Width="40" Height="20" CornerRadius="10" BorderThickness="1"
+                          BorderBrush="{DynamicResource Muted}" Background="{DynamicResource Input}">
+                    <Ellipse x:Name="Knob" Width="12" Height="12" Margin="3,0" HorizontalAlignment="Left" Fill="{DynamicResource Muted}"/>
+                  </Border>
+                </Border>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Switch" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Switch" Property="Background" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Switch" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnAccent}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="BorderBrush" Value="{DynamicResource Text}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Label" Property="Opacity" Value="0.55"/>
+                <Setter TargetName="Switch" Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="SettingsNavItem" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="ItemSurface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7" Padding="12,9">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                           VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource Input}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource Selected}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ItemSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ThemeSwatch" TargetType="Border">
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Margin" Value="0,2,0,7"/>
+    </Style>
+    <Style x:Key="ThemeDot" TargetType="Ellipse">
+      <Setter Property="Width" Value="14"/>
+      <Setter Property="Height" Value="14"/>
+    </Style>
     <Style TargetType="DataGridColumnHeader">
       <Setter Property="Background" Value="{DynamicResource Input}"/>
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>

@@ -15,9 +15,9 @@ public partial class MainWindow
     private void InitializeOverlayPreferences()
     {
         OverlayOpacity.ItemsSource = new[] { 0, 25, 40, 55, 70, 85, 100 };
-        for (int i = 0; i < StatsOverlayWindow.Fields.Length; i++)
+        // Three columns: one row for the GPU, one for the CPU, then the rest.
+        foreach (var field in StatsOverlayWindow.Fields.OrderBy(f => f.Group switch { "GPU" => 0, "CPU" => 1, _ => 2 }))
         {
-            var field = StatsOverlayWindow.Fields[i];
             var choice = new CheckBox { Content = field.Option, Margin = new Thickness(0, 0, 10, 7) };
             choice.Click += SaveOverlay;
             overlayChoices.Add(field.Metric, choice);
@@ -46,7 +46,7 @@ public partial class MainWindow
     {
         bool empty = options.Metrics == StatsMetrics.None;
         overlayMenu.Text = empty ? "Choose desktop stats…" : options.Enabled ? "Hide desktop stats" : "Show desktop stats";
-        OverlayStatus.Text = options.Enabled && empty ? "Select at least one reading to show." : "";
+        OverlayStatus.Text = options.Enabled && empty ? "Choose at least one reading below." : "";
     }
 
     private void ToggleOverlayFromTray()
@@ -57,7 +57,7 @@ public partial class MainWindow
         {
             ShowDashboard();
             Navigation.SelectedItem = SettingsPage;
-            SettingsSections.SelectedIndex = 3;
+            SettingsSections.SelectedItem = OverlaySection;
             OverlayEnabled.Focus();
             OverlayEnabled.BringIntoView();
             return;

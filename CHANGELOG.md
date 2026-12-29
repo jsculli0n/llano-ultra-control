@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.0.13
+
+- The MSI now installs on Windows 10 version 21H2 or later (x64). Earlier versions required Windows 11.
+
 ## 1.0.12
 
 - **Cooler not recognised?** Use **Settings → Cooler & USB → Start USB check** to compare HID interfaces before and after reconnecting the cooler. Copy the report to a GitHub compatibility issue. Unverified devices stay disabled for control.

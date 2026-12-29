@@ -483,181 +483,224 @@
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
           <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="174"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Card}" Padding="7" VerticalAlignment="Top">
-              <ListBox x:Name="SettingsSections" SelectedIndex="0" SelectionChanged="ChangeSettingsSection"
-                       Background="Transparent" BorderThickness="0" AutomationProperties.Name="Settings section">
-                <ListBoxItem Content="General"/>
-                <ListBoxItem Content="Cooler &amp; USB"/>
-                <ListBoxItem Content="Diagnostics"/>
-                <ListBoxItem Content="Stats overlay"/>
-                <ListBoxItem Content="About"/>
-              </ListBox>
-            </Border>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="172"/><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <ListBox x:Name="SettingsSections" SelectedIndex="0" SelectionChanged="ChangeSettingsSection" VerticalAlignment="Top"
+                     Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource SettingsNavItem}"
+                     AutomationProperties.Name="Settings section">
+              <ListBoxItem x:Name="GeneralSection" Content="General" Tag="&#xE713;"/>
+              <ListBoxItem x:Name="UsbSection" Content="Cooler &amp; USB" Tag="&#xE88E;"/>
+              <ListBoxItem x:Name="OverlaySection" Content="Stats overlay" Tag="&#xE7F4;"/>
+              <ListBoxItem x:Name="DiagnosticSection" Content="Diagnostics" Tag="&#xE9D9;"/>
+              <ListBoxItem x:Name="AboutSection" Content="About" Tag="&#xE946;"/>
+            </ListBox>
             <ScrollViewer x:Name="SettingsScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto">
-              <Grid Margin="0,0,5,3">
+              <Grid Margin="0,0,10,8">
+                <!-- Keep labels and their controls close together in a wide window. -->
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="820"/></Grid.ColumnDefinitions>
                 <StackPanel x:Name="GeneralSettings">
-                  <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                  <TextBlock Text="Theme" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
+                  <ListBox x:Name="ThemePicker" SelectionChanged="ChangeTheme" Background="Transparent" BorderThickness="0" Padding="0"
+                           ItemContainerStyle="{StaticResource LightingTile}" AutomationProperties.Name="App theme">
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Margin="0,0,-7,0"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    <ListBoxItem AutomationProperties.Name="Ember Red">
+                      <StackPanel><Border Style="{StaticResource ThemeSwatch}" Background="#4F242F"><Ellipse Style="{StaticResource ThemeDot}" Fill="#FF8B91"/></Border><TextBlock Text="Ember Red"/></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Violet">
+                      <StackPanel><Border Style="{StaticResource ThemeSwatch}" Background="#353056"><Ellipse Style="{StaticResource ThemeDot}" Fill="#C7B5FA"/></Border><TextBlock Text="Violet"/></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Ice Blue">
+                      <StackPanel><Border Style="{StaticResource ThemeSwatch}" Background="#234764"><Ellipse Style="{StaticResource ThemeDot}" Fill="#91D5FF"/></Border><TextBlock Text="Ice Blue"/></StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Graphite">
+                      <StackPanel><Border Style="{StaticResource ThemeSwatch}" Background="#383C45"><Ellipse Style="{StaticResource ThemeDot}" Fill="#E1E5ED"/></Border><TextBlock Text="Graphite"/></StackPanel>
+                    </ListBoxItem>
+                  </ListBox>
+                  <TextBlock Text="Startup" Style="{StaticResource GroupTitle}" Margin="2,11,0,8"/>
+                  <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
-                      <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}"/>
-                      <ComboBox x:Name="ThemePicker" Width="205" HorizontalAlignment="Left" SelectionChanged="ChangeTheme"
-                                AutomationProperties.Name="App theme">
-                        <ComboBoxItem Content="Ember Red"/><ComboBoxItem Content="Violet"/><ComboBoxItem Content="Ice Blue"/><ComboBoxItem Content="Graphite"/>
-                      </ComboBox>
+                      <CheckBox x:Name="StartAtSignIn" Style="{StaticResource SwitchRow}" BorderThickness="0" Click="SaveStartup"
+                                Content="Start at sign-in" Tag="Opens in the notification area when you sign in to Windows."/>
+                      <TextBlock x:Name="StartupStatus" Style="{StaticResource RowStatus}" AutomationProperties.LiveSetting="Polite"/>
+                      <CheckBox x:Name="ResumeAtSignIn" Style="{StaticResource SwitchRow}" Click="SaveResume" Content="Resume cooling at sign-in"/>
                     </StackPanel>
                   </Border>
-                  <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                  <TextBlock Text="Sensors" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
-                      <TextBlock Text="Sensor and FPS access" Style="{StaticResource SectionTitle}"/>
-                      <TextBlock x:Name="TelemetryState" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
-                      <Button x:Name="TelemetrySetup" Content="Enable sensor and FPS access" Click="ConfigureTelemetry"
-                              HorizontalAlignment="Left" Margin="0,8,0,0"/>
-                      <TextBlock x:Name="TelemetryNotice" Style="{StaticResource MutedText}" TextWrapping="Wrap"
-                                 AutomationProperties.LiveSetting="Polite"/>
+                      <HeaderedContentControl x:Name="TelemetryRow" Style="{StaticResource SettingRow}" BorderThickness="0" Header="Sensor and FPS access">
+                        <Button x:Name="TelemetrySetup" Content="Enable" Click="ConfigureTelemetry" Margin="0"/>
+                      </HeaderedContentControl>
+                      <TextBlock x:Name="TelemetryNotice" Style="{StaticResource RowStatus}" AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
                   </Border>
-                  <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                  <TextBlock Text="Closing the app" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
-                      <TextBlock Text="Windows startup" Style="{StaticResource SectionTitle}"/>
-                      <ComboBox x:Name="StartupMode" Width="328" HorizontalAlignment="Left" AutomationProperties.Name="Launch at sign-in">
-                        <ComboBoxItem Content="Off"/><ComboBoxItem Content="Start in tray at sign-in"/>
-                      </ComboBox>
-                      <CheckBox x:Name="ResumeAtSignIn" Content="Resume cooling at sign-in"/>
-                      <WrapPanel Margin="0,9,0,0">
-                        <Button x:Name="StartupApply" Content="Apply startup settings" Click="SaveStartup"/>
-                      </WrapPanel>
-                      <TextBlock x:Name="StartupStatus" Style="{StaticResource MutedText}"/>
-                    </StackPanel>
-                  </Border>
-                  <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                      <TextBlock Text="Notification area" Style="{StaticResource SectionTitle}"/>
-                      <CheckBox x:Name="CloseToTray" Click="SaveTrayPreference" Content="Keep running when I close the window"/>
-                      <TextBlock Text="Use the tray icon to reopen the app, pause cooling, or exit." Style="{StaticResource MutedText}"/>
-                      <Button Content="Exit app" Click="ExitClick" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                      <CheckBox x:Name="CloseToTray" Style="{StaticResource SwitchRow}" BorderThickness="0" Click="SaveTrayPreference"
+                                Content="Keep running when I close the window" Tag="Reopen the app from its icon in the notification area."/>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Exit Llano Ultra Control" Tag="Closes the app completely.">
+                        <Button Content="Exit" Click="ExitClick" Margin="0" AutomationProperties.Name="Exit Llano Ultra Control"/>
+                      </HeaderedContentControl>
                     </StackPanel>
                   </Border>
                 </StackPanel>
                 <StackPanel x:Name="UsbSettings" Visibility="Collapsed">
-                  <Border Style="{StaticResource Card}" Margin="0,0,0,12" BorderBrush="{DynamicResource AccentBorder}">
+                  <TextBlock Text="Power" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
+                  <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
-                      <DockPanel>
-                        <TextBlock x:Name="CoolerPowerStatus" DockPanel.Dock="Right" Style="{StaticResource MutedText}" Foreground="{DynamicResource Accent}"/>
-                        <TextBlock Text="Cooler power" Style="{StaticResource SectionTitle}"/>
-                      </DockPanel>
-                      <CheckBox x:Name="PowerOffAtShutdown" Content="Turn the cooler off at shutdown and on at sign-in" Click="SaveShutdownPower"/>
-                      <TextBlock Text="Keep the app running for shutdown. To power on automatically, enable Start in tray at sign-in under Settings → General." Style="{StaticResource MutedText}"/>
-                      <TextBlock Text="Power changes can interrupt devices plugged into the cooler’s USB hub." Style="{StaticResource MutedText}" Margin="0,3,0,0"/>
-                      <Button x:Name="PowerButton" Content="Turn cooler off" Click="ToggleCoolerPower" IsEnabled="False" HorizontalAlignment="Left" Margin="0,11,0,4"/>
-                      <TextBlock x:Name="UsbHelp" Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
-                      <TextBlock x:Name="PowerMessage" Style="{StaticResource MutedText}" AutomationProperties.LiveSetting="Polite"/>
+                      <HeaderedContentControl x:Name="PowerRow" Style="{StaticResource SettingRow}" BorderThickness="0" Header="Checking the cooler…">
+                        <Button x:Name="PowerButton" Content="Turn cooler on" Click="ToggleCoolerPower" IsEnabled="False" Margin="0"/>
+                      </HeaderedContentControl>
+                      <TextBlock x:Name="PowerMessage" Style="{StaticResource RowStatus}" AutomationProperties.LiveSetting="Polite"/>
+                      <CheckBox x:Name="PowerOffAtShutdown" Style="{StaticResource SwitchRow}" Click="SaveShutdownPower"
+                                Content="Turn the cooler off at shutdown and on at sign-in"
+                                Tag="The app must be running at shutdown. To turn the cooler on again, also switch on Start at sign-in under General."/>
                     </StackPanel>
                   </Border>
+                  <TextBlock Text="Turning the cooler on or off can disconnect devices plugged into its USB hub." Style="{StaticResource MutedText}" Margin="2,8,0,0"/>
+                  <TextBlock Text="Cooler not recognised?" Style="{StaticResource GroupTitle}"/>
                   <Border Style="{StaticResource Card}">
                     <StackPanel>
-                      <TextBlock Text="Cooler not recognised?" Style="{StaticResource SectionTitle}"/>
-                      <TextBlock Text="Eject storage and unplug peripherals from the cooler’s hub. Disconnect the cooler’s USB data cable, leave power connected, then start the check."
-                                 Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
-                      <WrapPanel Margin="0,9,0,0">
+                      <TextBlock Text="Run a USB check to see what Windows detects when you plug the cooler in." Margin="0,0,0,10"/>
+                      <TextBlock Text="1.  Eject any storage and unplug everything from the cooler’s USB hub." Style="{StaticResource MutedText}" Margin="0,0,0,5"/>
+                      <TextBlock Text="2.  Unplug the cooler’s USB data cable. Leave its power adapter connected." Style="{StaticResource MutedText}" Margin="0,0,0,5"/>
+                      <TextBlock Text="3.  Select Start USB check." Style="{StaticResource MutedText}" Margin="0,0,0,13"/>
+                      <WrapPanel>
                         <Button x:Name="CompareUsb" Content="Start USB check" Click="CompareUsbConnections"/>
-                        <Button x:Name="ResetUsb" Content="Reset" Click="ResetUsbCheck" Visibility="Collapsed"/>
                         <Button x:Name="CopyUsb" Content="Copy USB report" Click="CopyUsbReport" Visibility="Collapsed"/>
+                        <Button x:Name="ResetUsb" Content="Reset" Click="ResetUsbCheck" Visibility="Collapsed"/>
                       </WrapPanel>
-                      <TextBlock x:Name="UsbCheckStatus" Text="Only newly connected HID interfaces are checked. No serial numbers or device paths are included."
-                                 Style="{StaticResource MutedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                      <TextBox x:Name="UsbReport" AutomationProperties.Name="New USB interface details" Visibility="Collapsed"
+                      <TextBlock x:Name="UsbCheckStatus" Text="The report leaves out serial numbers and device paths."
+                                 Style="{StaticResource MutedText}" Margin="0,3,0,0" AutomationProperties.LiveSetting="Polite"/>
+                      <TextBox x:Name="UsbReport" AutomationProperties.Name="New USB interface details" Visibility="Collapsed" Margin="0,9,0,0"
                                IsReadOnly="True" TextWrapping="Wrap" MaxHeight="175" VerticalScrollBarVisibility="Auto"/>
                     </StackPanel>
                   </Border>
                 </StackPanel>
-                <StackPanel x:Name="DiagnosticSettings" Visibility="Collapsed">
-                  <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel x:Name="OverlaySettings" Visibility="Collapsed">
+                  <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
-                      <TextBlock Text="Testing and diagnostics" Style="{StaticResource SectionTitle}"/>
-                      <CheckBox x:Name="DemoToggle" Content="Simulation mode" Checked="ChangeSimulation" Unchecked="ChangeSimulation"/>
-                      <TextBlock Text="Use simulated temperatures to test a fan curve without sending commands to the cooler." Style="{StaticResource MutedText}" Margin="0,0,0,10"/>
-                      <TextBlock x:Name="SensorSource" Style="{StaticResource MutedText}" Margin="0,4,0,6"/>
-                      <TextBlock x:Name="HidDetails" Text="Checking USB metadata…" Style="{StaticResource MutedText}"/>
-                      <WrapPanel Margin="0,11,0,0">
-                        <Button x:Name="CaptureButton" Content="Listen for HID input" Click="CaptureInput" IsEnabled="False"/>
-                        <Button Content="Copy diagnostics" Click="CopyDiagnostics"/>
-                      </WrapPanel>
-                      <TextBlock Text="Diagnostics are copied to your clipboard for you to review and share." Style="{StaticResource MutedText}"/>
-                      <TextBox x:Name="CaptureLog" IsReadOnly="True" TextWrapping="Wrap" Height="88" VerticalScrollBarVisibility="Auto"
-                               AutomationProperties.Name="HID diagnostics" FontFamily="Consolas" Margin="0,2,0,0"/>
+                      <CheckBox x:Name="OverlayEnabled" Style="{StaticResource SwitchRow}" BorderThickness="0" Click="SaveOverlay"
+                                Content="Show stats on the desktop" Tag="Appears on your main display, even when the app is in the notification area. Clicks pass through it."/>
+                      <TextBlock x:Name="OverlayStatus" Style="{StaticResource RowStatus}" Foreground="{DynamicResource Warning}" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Readings" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource Card}" Padding="18,14,18,9">
+                    <StackPanel>
+                      <UniformGrid x:Name="OverlayFields" Columns="3"/>
+                      <TextBlock x:Name="FpsStatus" Style="{StaticResource RowStatus}" Margin="0,3,0,6"/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Look" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" BorderThickness="0" Header="Position">
+                        <ComboBox x:Name="OverlayPosition" Width="160" SelectionChanged="SaveOverlay" AutomationProperties.Name="Overlay position">
+                          <ComboBoxItem Content="Top left"/><ComboBoxItem Content="Top centre"/><ComboBoxItem Content="Top right"/>
+                          <ComboBoxItem Content="Bottom left"/><ComboBoxItem Content="Bottom centre"/><ComboBoxItem Content="Bottom right"/>
+                        </ComboBox>
+                      </HeaderedContentControl>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Layout">
+                        <ComboBox x:Name="OverlayLayout" Width="160" SelectionChanged="SaveOverlay" AutomationProperties.Name="Overlay layout">
+                          <ComboBoxItem Content="Horizontal"/><ComboBoxItem Content="Vertical"/>
+                        </ComboBox>
+                      </HeaderedContentControl>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Text size">
+                        <ComboBox x:Name="OverlaySize" Width="160" SelectionChanged="SaveOverlay" AutomationProperties.Name="Overlay text size">
+                          <ComboBoxItem Content="Compact"/><ComboBoxItem Content="Standard"/><ComboBoxItem Content="Large"/>
+                        </ComboBox>
+                      </HeaderedContentControl>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Background opacity">
+                        <ComboBox x:Name="OverlayOpacity" Width="160" SelectionChanged="SaveOverlay" ItemStringFormat="{}{0}%"
+                                  AutomationProperties.Name="Overlay background opacity"/>
+                      </HeaderedContentControl>
+                      <CheckBox x:Name="OverlayFollowTheme" Style="{StaticResource SwitchRow}" Content="Use app theme colours" Click="SaveOverlay"/>
+                      <CheckBox x:Name="OverlayBorder" Style="{StaticResource SwitchRow}" Content="Show outline" Click="SaveOverlay"/>
                     </StackPanel>
                   </Border>
                 </StackPanel>
-                <StackPanel x:Name="OverlaySettings" Visibility="Collapsed">
-                  <Border Style="{StaticResource Card}">
+                <StackPanel x:Name="DiagnosticSettings" Visibility="Collapsed">
+                  <TextBlock Text="Status" Style="{StaticResource GroupTitle}" Margin="2,0,0,8"/>
+                  <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
-                      <TextBlock Text="Stats overlay" Style="{StaticResource SectionTitle}"/>
-                      <CheckBox x:Name="OverlayEnabled" Content="Show desktop stats overlay" Click="SaveOverlay"/>
-                      <TextBlock Text="A click-through display on your primary screen. It stays visible when the app is in the tray."
-                                 Style="{StaticResource MutedText}" Margin="0,5,0,11" TextWrapping="Wrap"/>
-                      <TextBlock Text="Readings" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
-                      <UniformGrid x:Name="OverlayFields" Columns="2"/>
-                      <UniformGrid Columns="3" Margin="0,8,0,0">
-                        <StackPanel Margin="0,0,8,0">
-                          <TextBlock Text="Position" Style="{StaticResource FieldLabel}"/>
-                          <ComboBox x:Name="OverlayPosition" SelectionChanged="SaveOverlay" AutomationProperties.Name="Overlay position">
-                            <ComboBoxItem Content="Top left"/><ComboBoxItem Content="Top centre"/><ComboBoxItem Content="Top right"/>
-                            <ComboBoxItem Content="Bottom left"/><ComboBoxItem Content="Bottom centre"/><ComboBoxItem Content="Bottom right"/>
-                          </ComboBox>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,8,0">
-                          <TextBlock Text="Layout" Style="{StaticResource FieldLabel}"/>
-                          <ComboBox x:Name="OverlayLayout" SelectionChanged="SaveOverlay" AutomationProperties.Name="Overlay layout">
-                            <ComboBoxItem Content="Horizontal"/><ComboBoxItem Content="Vertical"/>
-                          </ComboBox>
-                        </StackPanel>
-                        <StackPanel>
-                          <TextBlock Text="Text size" Style="{StaticResource FieldLabel}"/>
-                          <ComboBox x:Name="OverlaySize" SelectionChanged="SaveOverlay" AutomationProperties.Name="Overlay text size">
-                            <ComboBoxItem Content="Compact"/><ComboBoxItem Content="Standard"/><ComboBoxItem Content="Large"/>
-                          </ComboBox>
-                        </StackPanel>
-                      </UniformGrid>
-                      <WrapPanel Margin="0,11,0,0">
-                        <CheckBox x:Name="OverlayFollowTheme" Content="Follow app theme" Click="SaveOverlay" Margin="0,0,16,0"/>
-                        <CheckBox x:Name="OverlayBorder" Content="Show outline" Click="SaveOverlay"/>
-                      </WrapPanel>
-                      <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <TextBlock Text="Background opacity" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <ComboBox x:Name="OverlayOpacity" Width="105" SelectionChanged="SaveOverlay" ItemStringFormat="{}{0}%"
-                                  AutomationProperties.Name="Overlay background opacity"/>
+                      <StackPanel Margin="18,13">
+                        <TextBlock Text="Cooler"/>
+                        <TextBlock x:Name="HidDetails" Text="Checking the USB connection…" Style="{StaticResource MutedText}" Margin="0,3,0,0"/>
                       </StackPanel>
-                      <TextBlock x:Name="FpsStatus" Style="{StaticResource MutedText}" Margin="0,8,0,0"/>
-                      <TextBlock x:Name="OverlayStatus" Style="{StaticResource MutedText}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+                      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="18,13">
+                        <StackPanel>
+                          <TextBlock Text="Temperature sensors"/>
+                          <TextBlock x:Name="SensorSource" Style="{StaticResource MutedText}" Margin="0,3,0,0"/>
+                        </StackPanel>
+                      </Border>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Share these details"
+                                              Tag="Copies them to the clipboard. Read them through before you post them anywhere.">
+                        <Button Content="Copy diagnostics" Click="CopyDiagnostics" Margin="0"/>
+                      </HeaderedContentControl>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Testing" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <CheckBox x:Name="DemoToggle" Style="{StaticResource SwitchRow}" BorderThickness="0" Checked="ChangeSimulation" Unchecked="ChangeSimulation"
+                                Content="Simulation mode" Tag="Try cooling modes and fan curves with simulated temperatures. The cooler isn’t changed."/>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Test the cooler’s dial and RGB button"
+                                              Tag="Listens for 15 seconds while you turn the dial and press the button.">
+                        <Button x:Name="CaptureButton" Content="_Start test" Click="CaptureInput" IsEnabled="False" Margin="0"/>
+                      </HeaderedContentControl>
+                      <TextBox x:Name="CaptureLog" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="150" VerticalScrollBarVisibility="Auto"
+                               AutomationProperties.Name="Dial and button test results" FontFamily="Consolas" Margin="18,0,18,15">
+                        <TextBox.Style>
+                          <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                            <Style.Triggers>
+                              <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBox.Style>
+                      </TextBox>
                     </StackPanel>
                   </Border>
                 </StackPanel>
                 <StackPanel x:Name="AboutSettings" Visibility="Collapsed">
-                  <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource AccentBorder}" Background="{DynamicResource HeroFill}" Margin="0,0,0,12">
+                  <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource AccentBorder}" Background="{DynamicResource HeroFill}">
                     <StackPanel>
-                      <TextBlock Text="Llano Ultra Control" Style="{StaticResource SectionTitle}"/>
-                      <TextBlock x:Name="AboutVersion" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                      <TextBlock Text="Independent open-source project. Unaffiliated with llano." Style="{StaticResource MutedText}"/>
-                      <WrapPanel Margin="0,10,0,0">
-                        <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="CheckForUpdates"/>
-                        <Button x:Name="OpenUpdateButton" Content="Open GitHub release" Click="OpenUpdate" Visibility="Collapsed"/>
-                      </WrapPanel>
-                      <TextBlock x:Name="UpdateStatus" Style="{StaticResource MutedText}" AutomationProperties.LiveSetting="Polite"/>
+                      <DockPanel>
+                        <Image DockPanel.Dock="Left" Width="44" Height="44" Margin="0,0,14,0" VerticalAlignment="Center"
+                               Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Right" Content="Check for updates" Click="CheckForUpdates"
+                                VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                          <TextBlock Text="Llano Ultra Control" Style="{StaticResource SectionTitle}" Margin="0,0,0,2"/>
+                          <TextBlock x:Name="AboutVersion" Style="{StaticResource MutedText}"/>
+                        </StackPanel>
+                      </DockPanel>
+                      <TextBlock x:Name="UpdateStatus" Style="{StaticResource RowStatus}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"/>
+                      <Button x:Name="OpenUpdateButton" Content="Open download page" Style="{StaticResource Primary}" Click="OpenUpdate"
+                              Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,10,0,0"/>
                     </StackPanel>
                   </Border>
-                  <Border Style="{StaticResource Card}">
+                  <TextBlock Text="Compatibility" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
-                      <TextBlock Text="Compatibility and use" Style="{StaticResource SectionTitle}"/>
-                      <TextBlock Text="Windows 10 version 21H2 or later, or Windows 11 (x64). USB control verified with the V12 Ultra, revision 1601 (374A:B101). Laptop temperature sensors vary by model and driver." Margin="0,0,0,8"/>
-                      <TextBlock Text="Controls the external cooling pad. Your laptop manages its own internal fans and thermal protection." Margin="0,0,0,8"/>
-                      <TextBlock Text="The shutdown option needs the app running and the cooler reachable over USB. Power changes may interrupt devices connected to the cooler’s USB hub." Margin="0,0,0,8"/>
-                      <TextBlock Text="Distributed under the MIT licence, as is and without warranty." Margin="0,0,0,10"/>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" BorderThickness="0" Header="Cooler"
+                                              Tag="Llano V12 Ultra, revision 1601 (USB ID 374A:B101)."/>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Windows"
+                                              Tag="64-bit (x64) Windows 11, or Windows 10 version 21H2 or later."/>
+                      <HeaderedContentControl Style="{StaticResource SettingRow}" Header="Laptop"
+                                              Tag="Available temperatures depend on the model and its drivers. The app controls only the cooling pad. Your laptop still manages its own fans and thermal protection."/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Help and licences" Style="{StaticResource GroupTitle}"/>
+                  <Border Style="{StaticResource Card}" Padding="18,15,18,12">
+                    <StackPanel>
                       <WrapPanel>
-                        <Button x:Name="OpenGuide" Content="Quick start and troubleshooting" Tag="docs\user-guide.md" Click="OpenReleaseDocument"/>
+                        <Button x:Name="OpenGuide" Content="User guide" Tag="docs\user-guide.md" Click="OpenReleaseDocument"/>
                         <Button x:Name="OpenLicence" Content="MIT licence" Tag="LICENSE" Click="OpenReleaseDocument"/>
                         <Button x:Name="OpenNotices" Content="Third-party notices" Tag="THIRD-PARTY-NOTICES.md" Click="OpenReleaseDocument"/>
                       </WrapPanel>
-                      <TextBlock x:Name="AboutStatus" Style="{StaticResource MutedText}" AutomationProperties.LiveSetting="Polite"/>
+                      <TextBlock x:Name="AboutStatus" Style="{StaticResource RowStatus}" Margin="0,3,0,3" AutomationProperties.LiveSetting="Polite"/>
+                      <TextBlock Text="An independent open-source project, not affiliated with llano. Provided as is, without warranty." Style="{StaticResource MutedText}" Margin="0,5,0,3"/>
                     </StackPanel>
                   </Border>
                 </StackPanel>

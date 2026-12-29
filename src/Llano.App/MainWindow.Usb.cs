@@ -161,7 +161,7 @@ public partial class MainWindow
     {
         CompareUsb.IsEnabled = ResetUsb.IsEnabled = false;
         CopyUsb.Visibility = UsbReport.Visibility = Visibility.Collapsed;
-        UsbCheckStatus.Text = "Checking HID interfaces…";
+        UsbCheckStatus.Text = "Checking USB devices…";
         try
         {
             if (usbBaseline is not { } before)
@@ -169,13 +169,13 @@ public partial class MainWindow
                 usbBaseline = await Task.Run(HidCooler.SnapshotPaths);
                 ResetUsb.Visibility = Visibility.Visible;
                 CompareUsb.Content = "Check connected cooler";
-                UsbCheckStatus.Text = "Reconnect only the cooler’s USB data cable. Wait a few seconds, then select Check connected cooler.";
+                UsbCheckStatus.Text = "Now reconnect only the cooler’s USB data cable. Wait a few seconds, then select Check connected cooler.";
                 return;
             }
             string result = await Task.Run(() => HidCooler.CompareConnections(before));
             UsbReport.Text = $"Llano Ultra Control {ReleaseVersion} · USB comparison\n{result}";
             CopyUsb.Visibility = UsbReport.Visibility = Visibility.Visible;
-            UsbCheckStatus.Text = "Other devices connected during the check may appear too. Review the report before sharing. Unverified interfaces cannot be controlled.";
+            UsbCheckStatus.Text = "Read the report before you share it. Anything else you plugged in during the check may be listed too.";
             CompareUsb.Content = "Check again";
         }
         catch (IOException error) { UsbCheckStatus.Text = error.Message; }
@@ -188,7 +188,7 @@ public partial class MainWindow
         CompareUsb.Content = "Start USB check";
         ResetUsb.Visibility = CopyUsb.Visibility = UsbReport.Visibility = Visibility.Collapsed;
         UsbReport.Clear();
-        UsbCheckStatus.Text = "Disconnect the cooler’s USB data cable before starting again.";
+        UsbCheckStatus.Text = "Unplug the cooler’s USB data cable before you start again.";
     }
 
     private void CopyUsbReport(object sender, RoutedEventArgs e)
@@ -196,7 +196,7 @@ public partial class MainWindow
         try
         {
             Clipboard.SetText(UsbReport.Text);
-            UsbCheckStatus.Text = "USB report copied. Include the model printed on the cooler when reporting an issue.";
+            UsbCheckStatus.Text = "Report copied. When you report an issue, add the model printed on the cooler.";
         }
         catch (System.Runtime.InteropServices.ExternalException) { UsbCheckStatus.Text = "Clipboard busy. Try copying again."; }
     }
@@ -211,14 +211,14 @@ public partial class MainWindow
         if (cooler is not { } device) return;
         using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         capture = source;
-        CaptureButton.Content = "_Stop listening";
-        CaptureLog.Text = "Listening for 15 seconds. Move the speed dial and press the RGB mode button.";
+        CaptureButton.Content = "_Stop test";
+        CaptureLog.Text = "Listening for 15 seconds. Turn the dial and press the RGB button.";
         try { CaptureLog.Text = await Task.Run(() => device.CaptureAsync(source.Token)); }
-        catch (Exception error) { CaptureLog.Text = $"Unable to listen for HID input. {error.Message}"; }
+        catch (Exception error) { CaptureLog.Text = $"Couldn’t run the test. {error.Message}"; }
         finally
         {
             capture = null;
-            CaptureButton.Content = "_Listen for HID input";
+            CaptureButton.Content = "_Start test";
         }
     }
 

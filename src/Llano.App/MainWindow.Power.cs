@@ -14,7 +14,6 @@ public partial class MainWindow
     {
         Persist(settings with { PowerOffAtShutdown = PowerOffAtShutdown.IsChecked == true });
         if (!settings.PowerOffAtShutdown) signInPower = null;
-        PowerMessage.Text = "Power preference updated.";
     }
 
     private void UpdatePowerControls()
@@ -22,15 +21,14 @@ public partial class MainWindow
         PowerButton.IsEnabled = !powerChanging && !simulate && cooler is not null && coolerStatus is not null;
         PowerButton.Content = powerChanging ? "Changing power…" : coolerStatus switch
         {
-            { Powered: false } => "Turn cooler on",
             { Powered: true } => "Turn cooler off",
-            _ => "Power unavailable"
+            _ => "Turn cooler on"
         };
-        CoolerPowerStatus.Text = simulate ? "Simulation" : coolerStatus switch
+        PowerRow.Header = simulate ? "Simulation mode is on" : coolerStatus switch
         {
             { Powered: true } => "Cooler is on",
             { Powered: false } => "Cooler is off",
-            _ => cooler is null ? "Connect the cooler by USB" : "Waiting for a USB reply"
+            _ => cooler is null ? "Cooler not connected" : "Waiting for the cooler…"
         };
     }
 

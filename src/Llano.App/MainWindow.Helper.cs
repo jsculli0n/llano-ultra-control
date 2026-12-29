@@ -18,16 +18,19 @@ public partial class MainWindow
         // Both dialogs modify scheduled tasks. Keep these operations ordered while the dashboard stays live.
         schedulerBusy = busy;
         bool enabled = StartupRegistration.IsInstalled && !busy;
-        StartupMode.IsEnabled = ResumeAtSignIn.IsEnabled = StartupApply.IsEnabled = TelemetrySetup.IsEnabled = enabled;
+        StartAtSignIn.IsEnabled = TelemetrySetup.IsEnabled = enabled;
+        ResumeAtSignIn.IsEnabled = enabled && StartAtSignIn.IsChecked == true;
         UpdateHelperStatus();
     }
 
     private void UpdateHelperStatus()
     {
-        TelemetrySetup.Content = helperEnabled ? "Disable sensor and FPS access" : "Enable sensor and FPS access";
-        TelemetryState.Text = !StartupRegistration.IsInstalled ? "Install the MSI to enable background sensor and FPS access." :
-            telemetry.Status ?? (helperEnabled ? "Enabled. CPU readings and FPS are requested as needed." :
-                "Approve once in Windows to enable CPU temperature, CPU clock and FPS on demand.");
+        TelemetrySetup.Content = helperEnabled ? "Disable" : "Enable";
+        System.Windows.Automation.AutomationProperties.SetName(TelemetrySetup,
+            helperEnabled ? "Disable sensor and FPS access" : "Enable sensor and FPS access");
+        TelemetryRow.Tag = !StartupRegistration.IsInstalled ? "Needs the installed (MSI) version of the app." :
+            telemetry.Status ?? (helperEnabled ? "On. CPU temperature, CPU clock and FPS are read only when needed." :
+                "Lets the app read CPU temperature, CPU clock and FPS. Windows asks for your approval once.");
         SensorAccessSettings.Visibility = VisibilityFor(StartupRegistration.IsInstalled && !runningAsAdministrator && !helperEnabled);
         CpuAccessHelp.Text = runningAsAdministrator || helperEnabled
             ? "CPU temperature depends on hardware and driver support. Check Settings → Diagnostics for your current sensor source."
@@ -60,7 +63,7 @@ public partial class MainWindow
         catch (Exception error)
         {
             Debug.WriteLine(error);
-            TelemetryNotice.Text = "Couldn’t change telemetry access. Check Windows Task Scheduler and administrator permissions.";
+            TelemetryNotice.Text = "Couldn’t change sensor and FPS access. Check that Windows Task Scheduler is running and that you have administrator rights.";
         }
         finally
         {
@@ -71,7 +74,7 @@ public partial class MainWindow
     private void OpenSensorAccessSettings(object sender, RoutedEventArgs e)
     {
         Navigation.SelectedItem = SettingsPage;
-        SettingsSections.SelectedIndex = 0;
+        SettingsSections.SelectedItem = GeneralSection;
         TelemetrySetup.Focus();
         TelemetrySetup.BringIntoView();
     }

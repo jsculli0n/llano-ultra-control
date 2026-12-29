@@ -405,13 +405,12 @@ public partial class MainWindow : Window
         SetSchedulerBusy(true);
         if (!StartupRegistration.IsInstalled)
         {
-            StartupMode.SelectedIndex = 0;
-            StartupStatus.Text = "Sign-in options are available with the MSI installation.";
+            StartupStatus.Text = "Needs the installed (MSI) version of the app.";
             SetSchedulerBusy(false);
             return;
         }
 
-        StartupStatus.Text = "Checking Windows startup settings…";
+        StartupStatus.Text = "Checking Windows startup…";
         try
         {
             // Scheduler RPC can stall. Migration must finish before either task is queried.
@@ -434,15 +433,15 @@ public partial class MainWindow : Window
         {
             var startup = await Task.Run(StartupRegistration.GetStartup);
             if (closing) return;
-            StartupMode.SelectedIndex = startup.Enabled ? 1 : 0;
-            StartupStatus.Text = startup.Elevated ? "Your previous sign-in task will switch to standard access at your next sign-in or when you enable sensor access." : "";
+            StartAtSignIn.IsChecked = startup.Enabled;
+            StartupStatus.Text = startup.Elevated ? "This still uses an older setup with administrator rights. It updates at your next sign-in, or when you enable sensor and FPS access." : "";
         }
         catch (Exception error)
         {
             Debug.WriteLine(error);
             if (closing) return;
-            StartupMode.SelectedIndex = -1;
-            StartupStatus.Text = "Windows Task Scheduler is unavailable. Try again after it reconnects.";
+            StartAtSignIn.IsChecked = false;
+            StartupStatus.Text = "Couldn’t read this setting from Windows Task Scheduler, so it may be out of date.";
         }
     }
 
@@ -452,34 +451,43 @@ public partial class MainWindow : Window
         string choice = profile.Mode == FanMode.Fixed
             ? $"{profile.Name} ({CoolerLimits.Quantize(profile.FixedRpm, profile.MinimumRpm, profile.MaximumRpm):N0} RPM)"
             : profile.Name;
-        ResumeAtSignIn.Content = $"Resume {choice} at sign-in";
+        ResumeAtSignIn.Tag = $"Starts with the last cooling mode you applied: {choice}.";
     }
 
     private void SaveStartup(object sender, RoutedEventArgs e)
     {
         if (schedulerBusy) return;
-        if (StartupMode.SelectedIndex < 0)
-        {
-            StartupStatus.Text = "Choose a Windows startup option before applying.";
-            StartupMode.Focus();
-            return;
-        }
-        startupSave = SaveStartupAsync(StartupMode.SelectedIndex == 1, ResumeAtSignIn.IsChecked == true);
+        startupSave = SaveStartupAsync(StartAtSignIn.IsChecked == true);
     }
 
-    private async Task SaveStartupAsync(bool enabled, bool resume)
+    private void SaveResume(object sender, RoutedEventArgs e) =>
+        Persist(settings with { ResumeAtSignIn = ResumeAtSignIn.IsChecked == true });
+
+    private async Task SaveStartupAsync(bool enabled)
     {
+        bool focused = StartAtSignIn.IsKeyboardFocused;
         SetSchedulerBusy(true);
-        StartupStatus.Text = "Saving Windows startup settings…";
         try
         {
             await Task.Run(() => StartupRegistration.SetAtSignIn(enabled));
             if (Dispatcher.HasShutdownStarted) return;
-            Persist(settings with { ResumeAtSignIn = resume });
-            StartupStatus.Text = "Windows startup updated.";
+            StartupStatus.Text = "";
         }
-        catch (Exception error) { if (!closing) StartupStatus.Text = error.Message; }
-        finally { if (!closing) SetSchedulerBusy(false); }
+        catch (Exception error)
+        {
+            if (closing) return;
+            StartAtSignIn.IsChecked = !enabled;
+            StartupStatus.Text = "Couldn’t change this setting. " + error.Message;
+        }
+        finally
+        {
+            if (!closing)
+            {
+                SetSchedulerBusy(false);
+                // Disabling the switch while it saved dropped keyboard focus.
+                if (focused && IsActive && StartAtSignIn.IsVisible) StartAtSignIn.Focus();
+            }
+        }
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)

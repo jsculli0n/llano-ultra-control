@@ -9,7 +9,7 @@
 - Long cooling history ranges draw fewer points without losing short spikes.
 - Removing a custom profile asks for confirmation.
 - If the app closes unexpectedly, it saves the error in `last-crash.txt` in the app data folder. **Copy diagnostics** mentions the file. Nothing is uploaded.
-- The MSI and the portable ZIP drop unused translations and precompile the app for a faster start.
+- The MSI and the portable ZIP no longer include unused translations, so they are smaller.
 
 ## 1.0.13
 

@@ -14,7 +14,7 @@
     <!-- A tray app gains more from a smaller footprint than from background collections. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <!-- Precompile for a faster start. The small portable ZIP stays small instead. -->
-    <PublishReadyToRun Condition="'$(SelfContained)' == 'true' and '$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+    <PublishReadyToRun Condition="'$(SelfContained)' == 'true'">true</PublishReadyToRun>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <!-- The installed app is also started with elevation for telemetry and installer maintenance. -->
     <StartupHookSupport>false</StartupHookSupport>

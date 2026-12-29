@@ -22,6 +22,10 @@ Run `.\artifacts\publish\LlanoUltraControl.exe --demo` to use simulation. Set `L
 
 The installer build compiles the native Windows launcher using a pinned llvm-mingw toolchain. The first installer build verifies the download against SHA-256 and caches it in `.native-tools`. The standard app build and the portable ZIP build use the .NET SDK alone.
 
+## Automated checks
+
+Each pull request and each push to `main` builds the app and the MSI on Windows with GitHub Actions. The workflow then upgrades from a published release, starts the app in simulation and uninstalls it. `tests/Installer/Check-Msi.ps1` runs only there because it removes the installed app and its settings. The runner has no cooler, so hardware checks stay manual.
+
 ## Dependency checks
 
 Restore audits direct and transitive NuGet packages. Run these checks before packaging.

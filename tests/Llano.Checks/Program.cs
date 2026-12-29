@@ -245,6 +245,31 @@ Equal(true, stats.Includes(Component.Cpu, "%"), "CPU usage included");
 Equal(false, stats.Includes(Component.Cpu, "MHz"), "unrequested CPU clock excluded");
 Equal(true, (extended with { AllFields = true }).Includes(Component.Storage, "B/s"), "full sensor page");
 
+Equal(true, background.IsDue(At(1), At(0)), "active monitoring samples every second");
+var idle = background with { Idle = true };
+Equal(true, idle.IsDue(At(0), null), "idle monitoring takes a first sample");
+Equal(false, idle.IsDue(At(2), At(0)), "idle monitoring skips ticks");
+Equal(true, idle.IsDue(At(3), At(0)), "idle samples stay inside the five second freshness limit");
+
+var writes = new WriteRetry(3);
+Equal(false, writes.Fail(), "retry the first failed fan write");
+Equal(false, writes.Fail(), "retry the second failed fan write");
+writes.Reset();
+Equal(false, writes.Fail(), "a confirmed speed restarts the count");
+Equal(false, writes.Fail(), "retry again after a confirmation");
+Equal(true, writes.Fail(), "stop after three failures in a row");
+
+ChartPoint[] line = [new(0.1, 5), new(0.2, 9), new(0.3, 1), new(0.4, 6), new(1.1, 7), new(2.1, 3), new(2.2, 3), new(2.3, 3)];
+int kept = ChartReduction.Reduce(line, 1);
+Equal(true, line[..kept].SequenceEqual([new(0.1, 5), new(0.2, 9), new(0.3, 1), new(0.4, 6), new(1.1, 7), new(2.1, 3), new(2.3, 3)]),
+    "chart columns keep their first, extreme and last points in order");
+Equal(0, ChartReduction.Reduce([], 1), "an empty chart line stays empty");
+var dayLine = Enumerable.Range(0, 8911).Select(i => new ChartPoint(i / 10.0, i == 4321 ? 100 : i % 3)).ToArray();
+int dayKept = ChartReduction.Reduce(dayLine, 1);
+Console.WriteLine($"A 24-hour chart line draws {dayKept:N0} of {dayLine.Length:N0} points.");
+Equal(true, dayKept <= 4 * 892 && dayLine[..dayKept].Contains(new(432.1, 100)), "a single spike survives reduction");
+Equal(true, dayLine[..dayKept].Zip(dayLine[1..dayKept]).All(pair => pair.First.X < pair.Second.X), "reduced points stay in time order");
+
 var history = new CoolingHistory();
 var historyStart = DateTimeOffset.UnixEpoch;
 var fullDay = new CoolingHistory();
@@ -398,17 +423,20 @@ string settingsDirectory = Path.Combine(Path.GetTempPath(), $"Llano-uninstall-ch
 Directory.CreateDirectory(settingsDirectory);
 string config = Path.Combine(settingsDirectory, "settings.json");
 string savedHistory = Path.Combine(settingsDirectory, AppDataFiles.HistoryName);
+string crashReport = Path.Combine(settingsDirectory, AppDataFiles.CrashReportName);
 string temporaryConfig = Path.Combine(settingsDirectory, $"{Guid.NewGuid():N}.tmp");
 string retainedFile = Path.Combine(settingsDirectory, "notes.tmp");
 try
 {
     File.WriteAllText(config, "{}");
     File.WriteAllText(savedHistory, "saved readings");
+    File.WriteAllText(crashReport, "crash");
     File.WriteAllText(temporaryConfig, "{}");
     File.WriteAllText(retainedFile, "keep this");
     AppDataFiles.RemoveSettings(settingsDirectory);
     Equal(false, File.Exists(config), "uninstall removes the saved settings");
     Equal(false, File.Exists(savedHistory), "uninstall removes the saved cooling history");
+    Equal(false, File.Exists(crashReport), "uninstall removes the crash report");
     Equal(false, File.Exists(temporaryConfig), "uninstall removes interrupted settings writes");
     Equal(true, File.Exists(retainedFile), "uninstall preserves files it did not create");
     File.Delete(retainedFile);
@@ -422,6 +450,7 @@ finally
     {
         File.Delete(config);
         File.Delete(savedHistory);
+        File.Delete(crashReport);
         File.Delete(temporaryConfig);
         File.Delete(retainedFile);
         Directory.Delete(settingsDirectory);

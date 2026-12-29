@@ -1,5 +1,16 @@
 # Release notes
 
+## Unreleased
+
+- A brief USB error no longer ends a cooling session. The app retries a speed change and pauses only after three failures in a row, with a notification if the window is hidden.
+- After the laptop wakes from Modern Standby, automatic cooling waits for fresh readings instead of jumping to the maximum speed.
+- Switch between Quiet, Balanced, Boost and Manual from the notification area icon.
+- With cooling paused, the window hidden and the overlay off, sensors are read about every three seconds instead of every second.
+- Long cooling history ranges draw fewer points without losing short spikes.
+- Removing a custom profile asks for confirmation.
+- If the app closes unexpectedly, it saves the error in `last-crash.txt` in the app data folder. **Copy diagnostics** mentions the file. Nothing is uploaded.
+- The MSI and the portable ZIP no longer include unused translations, so they are smaller.
+
 ## 1.0.13
 
 - The MSI now installs on Windows 10 version 21H2 or later (x64). Earlier versions required Windows 11.

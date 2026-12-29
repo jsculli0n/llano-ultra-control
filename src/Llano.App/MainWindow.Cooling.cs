@@ -12,15 +12,32 @@ public partial class MainWindow
     private void LoadCoolingChoice()
     {
         ManualSpeed.Value = settings.ManualRpm;
-        var choice = settings.LastCoolingMode switch
-        {
-            CoolingMode.Quiet => QuietChoice,
-            CoolingMode.Boost => BoostChoice,
-            CoolingMode.Manual => ManualChoice,
-            _ => BalancedChoice
-        };
-        choice.IsChecked = true;
+        ChoiceFor(settings.LastCoolingMode).IsChecked = true;
         ChangeManualSpeed(this, null!);
+    }
+
+    private RadioButton ChoiceFor(CoolingMode? mode) => mode switch
+    {
+        CoolingMode.Quiet => QuietChoice,
+        CoolingMode.Boost => BoostChoice,
+        CoolingMode.Manual => ManualChoice,
+        _ => BalancedChoice
+    };
+
+    private void ApplyModeFromTray(CoolingMode mode)
+    {
+        if (closing || exitRequested || powerChanging) return;
+        ChoiceFor(mode).IsChecked = true;
+        if (IsCoolingChoiceApplied) return;
+        bool ready = (simulate || CanControlCooler) && (mode == CoolingMode.Manual || hasUsableCpuTemperature);
+        if (ready)
+        {
+            StartFan(this, null!);
+            return;
+        }
+        // Leave the choice selected and show why it cannot start yet.
+        Navigation.SelectedItem = OverviewPage;
+        ShowDashboard();
     }
 
     private void ChooseCoolingMode(object sender, RoutedEventArgs e)

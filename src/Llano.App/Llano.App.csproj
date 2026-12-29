@@ -9,6 +9,8 @@
     <AssemblyName>LlanoUltraControl</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- The interface is English only. This drops the unused framework translations from every package. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <!-- The installed app is also started with elevation for telemetry and installer maintenance. -->
     <StartupHookSupport>false</StartupHookSupport>

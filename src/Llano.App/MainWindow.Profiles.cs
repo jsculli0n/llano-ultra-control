@@ -227,6 +227,8 @@ public partial class MainWindow
     private void DeleteProfile(object sender, RoutedEventArgs e)
     {
         if (settings.Profiles.Length <= 1 || ProfilesList.SelectedItem is not string name) return;
+        if (MessageBox.Show(this, $"Remove the profile “{name}”? Its curves and settings can’t be recovered.", "Llano Ultra Control",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         var profiles = settings.Profiles.Where(p => p.Name != name).ToArray();
         Persist(settings with { Profiles = profiles, SelectedProfile = profiles[0].Name });
         ReloadProfiles();

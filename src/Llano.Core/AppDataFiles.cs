@@ -9,6 +9,7 @@ public static class AppDataFiles
     private const string SettingsName = "settings.json";
     private const string SettingsBackupPrefix = "settings-recovery-";
     public const string HistoryName = "cooling-history.bin";
+    public const string CrashReportName = "last-crash.txt";
 
     public static string DirectoryPath
     {
@@ -33,6 +34,7 @@ public static class AppDataFiles
 
         File.Delete(Path.Combine(directory.FullName, SettingsName));
         File.Delete(Path.Combine(directory.FullName, HistoryName));
+        File.Delete(Path.Combine(directory.FullName, CrashReportName));
         foreach (var file in directory.EnumerateFiles())
         {
             string name = Path.GetFileNameWithoutExtension(file.Name);

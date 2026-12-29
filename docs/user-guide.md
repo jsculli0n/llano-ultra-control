@@ -20,7 +20,9 @@ Connect the cooler’s power adapter and USB data cable. Turn the cooler on and 
 
 On **Sensors**, press **Ctrl+F** to search by component, hardware or sensor name. Press **Esc** in the search box to clear the search. Clear **Temperatures only** to see other readings.
 
-Right-click the notification area icon to show or hide desktop stats without opening the dashboard. This saves your choice. If no readings are selected, **Choose desktop stats…** opens the overlay settings.
+Right-click the notification area icon and open **Cooling mode** to switch presets or apply your manual speed. If the cooler or a CPU temperature is unavailable, the dashboard opens instead.
+
+The same menu shows or hides desktop stats without opening the dashboard. This saves your choice. If no readings are selected, **Choose desktop stats…** opens the overlay settings.
 
 - **USB disconnected.** Reconnect the USB data cable at both ends. Try another laptop port or connect directly for testing.
 - **Cooler not recognised.** In **Settings → Cooler & USB**, eject any storage on the cooler’s hub and disconnect hub peripherals. Leave the power adapter connected. Unplug the cooler’s USB data cable, select **Start USB check**, then reconnect only that cable. Wait a few seconds and select **Check connected cooler**. Use **Check again** if Windows is still detecting devices. **Reset** clears the comparison.
@@ -50,8 +52,8 @@ Get-FileHash .\LlanoUltraControl-1.0.11-win-x64-portable.zip -Algorithm SHA256
 
 If Llano Ultra Control is running, right-click its notification area icon and select **Exit**. Open **Windows Settings → Apps → Installed apps** and uninstall **Llano Ultra Control**. Uninstall removes the app, its shortcuts, its sign-in entries, and the saved profiles and preferences for the Windows account running uninstall. Installing a newer version preserves those settings.
 
-For the portable version, exit the app and delete its extracted files. To remove local settings and chart data, delete `settings.json` and `cooling-history.bin` from `%LOCALAPPDATA%\LlanoUltraControl`.
+For the portable version, exit the app and delete its extracted files. To remove local settings and chart data, delete `settings.json`, `cooling-history.bin` and `last-crash.txt` from `%LOCALAPPDATA%\LlanoUltraControl`.
 
 ## Get support
 
-[Open a GitHub issue](https://github.com/jsculli0n/llano-ultra-control/issues/new) with your Windows version, cooler model and revision, the app version, and steps to reproduce the issue. **Settings → Diagnostics → Copy diagnostics** copies USB and sensor information to your clipboard for you to review before sharing.
+[Open a GitHub issue](https://github.com/jsculli0n/llano-ultra-control/issues/new) with your Windows version, cooler model and revision, the app version, and steps to reproduce the issue. **Settings → Diagnostics → Copy diagnostics** copies USB and sensor information to your clipboard for you to review before sharing. If the app closed unexpectedly, `last-crash.txt` in `%LOCALAPPDATA%\LlanoUltraControl` has the error details. Review it before attaching it.

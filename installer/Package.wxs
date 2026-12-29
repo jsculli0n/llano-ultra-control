@@ -18,8 +18,8 @@
       <RegistrySearch Id="WindowsBuildNumber" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
                       Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
     </Property>
-    <Launch Condition="Installed OR (VersionNT64 AND WINDOWSBUILDNUMBER &gt;= 22000)"
-            Message="Llano Ultra Control requires Windows 11 x64." />
+    <Launch Condition="Installed OR (VersionNT64 AND WINDOWSBUILDNUMBER &gt;= 19044)"
+            Message="Llano Ultra Control requires Windows 10 version 21H2 or later, or Windows 11 (x64)." />
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="Llano Ultra Control">
         <Component Id="MainExecutable" Guid="*">

@@ -635,7 +635,7 @@
                       <HeaderedContentControl Style="{StaticResource SettingRow}" BorderThickness="0" Header="Curves and lighting presets"
                                               Tag="Save them to a file, or add them from one. Importing never replaces what you have.">
                         <StackPanel Orientation="Horizontal">
-                          <Button Content="Export…" Click="ExportProfiles" AutomationProperties.Name="Export curves and lighting presets"/>
+                          <Button Content="Export…" Click="ExportProfiles" Margin="0,0,8,0" AutomationProperties.Name="Export curves and lighting presets"/>
                           <Button Content="Import…" Click="ImportProfiles" Margin="0" AutomationProperties.Name="Import curves and lighting presets"/>
                         </StackPanel>
                       </HeaderedContentControl>

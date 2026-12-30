@@ -230,6 +230,15 @@ Equal(false, startupPower.TryAttempt(At(9), false), "sign-in limits USB power re
 startupPower = new(At(0));
 Equal(false, startupPower.TryAttempt(At(45), false), "late connection after sign-in does not turn on the cooler unexpectedly");
 
+CheckAutomation();
+CheckNoiseLimit();
+CheckTemperatureFeatures();
+CheckCoolingTest();
+CheckProfileExchange();
+Equal(true, new SensorDemand(false, false, StatsMetrics.GpuPower).Includes(Component.Gpu, "W"), "read GPU power for the overlay");
+Equal(false, new SensorDemand(false, false, StatsMetrics.GpuPower).Includes(Component.Cpu, "W"), "skip CPU power until it is shown");
+Equal(true, new SensorDemand(false, false, StatsMetrics.GpuMemory).Includes(Component.Gpu, "MB"), "read video memory for the overlay");
+
 var background = new SensorDemand(false, false, StatsMetrics.None);
 Equal(false, background.NeedsMemory, "idle monitoring skips memory");
 Equal(true, background.Includes(Component.Cpu, "°C"), "keep CPU temperature while hidden");
@@ -362,6 +371,21 @@ try
     }
     Equal(false, File.ReadAllText(testSettings).Contains("RequestAdministratorOnLaunch", StringComparison.Ordinal),
         "ignore the retired permission setting while preserving other preferences");
+    Equal(true, legacy is { AppRules.Length: 0, BatteryChoice: null, Shortcuts.Length: 0, NoiseLimit.Enabled: false,
+        LightingFollowsTemperature: false, OnExit.Action: ExitAction.KeepSpeed }, "older settings keep their behaviour");
+    store.Save(legacy with
+    {
+        AppRules = [new("game.exe", new(CoolingMode.Boost))], BatteryChoice = new(Profile: "Legacy"),
+        Shortcuts = [new(ShortcutAction.Boost, 3, 0x42)], OnExit = new() { Action = ExitAction.SetSpeed, Rpm = 700 },
+        NoiseLimit = new() { Enabled = true, Scheduled = true }, LastUpdateCheck = DateTimeOffset.UnixEpoch
+    });
+    var automated = store.Load();
+    Equal(new AppRule("game.exe", new(CoolingMode.Boost)), automated.AppRules[0], "save program rules");
+    Equal(new CoolingChoice(Profile: "Legacy"), automated.BatteryChoice, "save the battery choice");
+    Equal(new Shortcut(ShortcutAction.Boost, 3, 0x42), automated.Shortcuts[0], "save shortcuts");
+    Equal(700, automated.OnExit.Rpm, "save the exit speed");
+    Throws<InvalidDataException>(() => store.Save(legacy with { AppRules = [new(@"C:\Games\game.exe", new(CoolingMode.Boost))] }), "store program names, not paths");
+    Throws<InvalidDataException>(() => store.Save(legacy with { Shortcuts = [new(ShortcutAction.Boost, 4, 0x42)] }), "shortcuts need Ctrl or Alt");
     var lighting = new Lighting(true, LightingEffect.Breathing, "#123456", 60);
     store.Save(new AppSettings { Profiles = [separate with { Name = "Gaming", Lighting = lighting }], SelectedProfile = "Gaming", ResumeAtSignIn = true });
     var loaded = store.Load();
@@ -527,4 +551,146 @@ static Dictionary<string, Temperature> Readings(int seconds, double? cpu, double
     if (cpu is { } c) readings.Add(automatic ? CoolingPresets.CpuInput : "cpu", new(c, At(seconds)));
     if (gpu is { } g) readings.Add(automatic ? CoolingPresets.GpuInput : "gpu", new(g, At(seconds)));
     return readings;
+}
+
+static TimeSpan Sec(double seconds) => TimeSpan.FromSeconds(seconds);
+
+static void CheckAutomation()
+{
+    var boost = new CoolingChoice(CoolingMode.Boost);
+    var curve = new CoolingChoice(Profile: "Night");
+    var quiet = new CoolingChoice(CoolingMode.Quiet);
+    AppRule[] rules = [new("Game.exe", boost), new("editor.exe", curve)];
+    var running = new Dictionary<uint, string> { [1] = "game.EXE", [2] = "editor.exe", [3] = "browser.exe" };
+    int lookups = 0;
+    string? NameOf(uint id)
+    {
+        lookups++;
+        return running.GetValueOrDefault(id);
+    }
+    var automation = new CoolingAutomation();
+    CoolingChoice? Step(double seconds, uint foreground, bool battery = false) =>
+        automation.Evaluate(Sec(seconds), rules, quiet, battery, foreground, NameOf);
+
+    Equal<CoolingChoice?>(null, Step(0, 3), "no rule for other programs");
+    Step(1, 3);
+    Equal(1, lookups, "look up an unmatched window once");
+    Equal(quiet, Step(2, 3, battery: true), "battery choice");
+    Equal(boost, Step(3, 1, battery: true), "a game beats the battery choice");
+    Equal(boost, Step(4, 3), "keep the game's cooling behind another window");
+    Equal(curve, Step(5, 2), "another matching program takes over");
+    Equal(boost, Step(6, 1), "return to the first program");
+    running.Remove(1);
+    Equal(boost, Step(7, 3), "wait after a game closes");
+    Equal(boost, Step(14, 3), "keep waiting for a restart");
+    Equal<CoolingChoice?>(null, Step(15, 3), "go back after the game closed");
+    running[4] = "game.exe";
+    Equal(boost, Step(16, 4), "match a restarted game");
+    rules = [];
+    Equal<CoolingChoice?>(null, Step(17, 4), "removed rules end at once");
+    rules = [new("browser.exe", boost)];
+    Step(18, 4);
+    running[4] = "browser.exe";
+    automation.RulesChanged();
+    Equal(boost, Step(19, 4), "a new rule matches the window already in front");
+}
+
+static void CheckNoiseLimit()
+{
+    var settings = new NoiseLimitSettings { Enabled = true, MaximumRpm = 1200 };
+    var night = settings with { Scheduled = true };
+    Equal(true, night.AppliesAt(23) && night.AppliesAt(6) && !night.AppliesAt(7) && !night.AppliesAt(21), "overnight hours");
+    var day = night with { FromHour = 9, ToHour = 17 };
+    Equal(true, day.AppliesAt(9) && !day.AppliesAt(17) && !day.AppliesAt(3), "daytime hours");
+    Equal(false, new NoiseLimitSettings().AppliesAt(1), "limit is off by default");
+
+    var limiter = new NoiseLimiter();
+    var fast = new FanDecision(FanState.Smart, 2400, null);
+    int? Step(double seconds, double? cpu, FanDecision? decision = null) =>
+        limiter.Apply(decision ?? fast, settings, 0, Sec(seconds), cpu, 60).TargetRpm;
+    Equal<int?>(1200, Step(0, 80), "cap a fast curve");
+    Equal<int?>(900, Step(1, 80, fast with { TargetRpm = 900 }), "leave slower speeds alone");
+    Equal<int?>(2400, Step(2, 80, fast with { State = FanState.Fixed }), "leave fixed speeds alone");
+    Equal<int?>(2400, Step(3, 80, fast with { State = FanState.SensorFallback }), "never cap a lost sensor");
+    Equal<int?>(2400, Step(4, null), "never cap without a CPU reading");
+    Equal<int?>(1200, Step(5, 93), "ignore a short spike");
+    Equal<int?>(2400, Step(9, 93), "lift the cap when it stays hot");
+    Equal<int?>(2400, Step(10, 88), "stay lifted near the limit");
+    Equal<int?>(2400, Step(11, 80), "stay lifted while cooling down");
+    Equal<int?>(1200, Step(41, 80), "cap again once cool");
+    Equal<int?>(2400, Step(42, 80, fast with { Motion = FanMotion.HighTemperature }), "lift at once for critical heat");
+}
+
+static void CheckTemperatureFeatures()
+{
+    var alert = new TemperatureAlert();
+    var settings = new TemperatureAlertSettings();
+    Equal<string?>(null, alert.Update(Sec(0), settings, 96, 60), "wait before an alert");
+    Equal<string?>(null, alert.Update(Sec(20), settings, 90, 60), "cooling down restarts the wait");
+    Equal<string?>(null, alert.Update(Sec(31), settings, 96, 60), "count from the new start");
+    Equal(true, alert.Update(Sec(61), settings, 97, 60)?.Contains("CPU"), "alert after thirty hot seconds");
+    Equal<string?>(null, alert.Update(Sec(120), settings, 97, 95), "no repeat within fifteen minutes");
+    Equal(true, alert.Update(Sec(961), settings, 97, 95)?.Contains("GPU"), "repeat later");
+    Equal<string?>(null, new TemperatureAlert().Update(Sec(0), settings, null, null), "no alert without readings");
+
+    var lights = new TemperatureLighting();
+    Equal<HeatLevel?>(HeatLevel.Cool, lights.Update(Sec(0), 50, 45), "first colour");
+    Equal<HeatLevel?>(null, lights.Update(Sec(1), 50, 45), "wait before retrying");
+    lights.Confirm(HeatLevel.Cool);
+    Equal<HeatLevel?>(null, lights.Update(Sec(10), 70, 45), "limit how often the lights change");
+    Equal<HeatLevel?>(HeatLevel.Warm, lights.Update(Sec(31), 70, 45), "warm");
+    lights.Confirm(HeatLevel.Warm);
+    Equal<HeatLevel?>(null, lights.Update(Sec(70), 62, 45), "hold near a boundary");
+    Equal<HeatLevel?>(HeatLevel.Cool, lights.Update(Sec(80), 58, 45), "cool again");
+    Equal<HeatLevel?>(HeatLevel.Hot, lights.Update(Sec(120), null, 80), "use the GPU alone");
+    Equal<HeatLevel?>(null, lights.Update(Sec(200), null, null), "no change without readings");
+}
+
+static void CheckCoolingTest()
+{
+    static CoolingTestResult Run(Func<int, double, double?> cpu, double gpu = 65)
+    {
+        var test = new CoolingTest(TimeSpan.Zero);
+        for (int second = 1; second < 700; second++)
+            if (test.Update(Sec(second), cpu(test.Rpm, second), gpu) is { } result) return result;
+        throw new Exception("The cooling test never finished");
+    }
+    var normal = Run((rpm, _) => rpm >= 1500 ? 76 : rpm >= 1100 ? 81 : 88);
+    Equal<int?>(1500, normal.RecommendedRpm, "slowest speed that cools as well");
+    Equal(5, normal.Steps.Length, "report each speed once");
+    Equal<int?>(null, Run((_, second) => 65 + second / 30).RecommendedRpm, "reject a changing load");
+    Equal<int?>(null, Run((_, _) => 45, gpu: 40).RecommendedRpm, "reject an idle laptop");
+    Equal<int?>(null, Run((_, _) => 95).RecommendedRpm, "reject a CPU at its limit");
+    Equal<int?>(1500, Run((rpm, _) => rpm >= 1500 ? 80 : 99).RecommendedRpm, "stop before slower speeds overheat");
+    Equal<int?>(null, Run((_, second) => second > 100 ? null : 70).RecommendedRpm, "stop when the sensor is lost");
+    Equal<int?>(2400, Run((rpm, _) => rpm == 2400 ? 70 : 80).RecommendedRpm, "keep the fastest speed when it is needed");
+}
+
+static void CheckProfileExchange()
+{
+    var limits = V12UltraStatus.SpeedRange;
+    var source = new AppSettings
+    {
+        Profiles = [new() { Name = "Balanced" }, new() { Name = "Night", MaximumRpm = 1200 }],
+        LightingPresets = [new("Desk", new(Color: V12UltraStatus.Palette[1]))],
+        AppRules = [new("private-game.exe", new(CoolingMode.Boost))]
+    };
+    byte[] file = ProfileExchange.Write(source);
+    Equal(false, System.Text.Encoding.UTF8.GetString(file).Contains("private-game"), "never export program names");
+    AppSettings Import(AppSettings into, byte[] bytes, out int curves, out int lights)
+    {
+        using var stream = new MemoryStream(bytes);
+        return ProfileExchange.Merge(into, stream, limits, out curves, out lights);
+    }
+    var target = new AppSettings { Profiles = [new(), new() { Name = "night", MaximumRpm = 2000 }] };
+    var merged = Import(target, file, out int added, out int looks);
+    Equal((1, 1), (added, looks), "add only what is new");
+    Equal("Night (2)", merged.Profiles[^1].Name, "keep both profiles when names match");
+    Equal(2000, merged.Profiles[1].MaximumRpm, "never replace an existing profile");
+    Import(merged, file, out added, out looks);
+    Equal((0, 0), (added, looks), "importing twice adds nothing");
+    foreach (string bad in new[] { "{}", "[]", "not json", "{\"Format\":\"other\",\"Version\":1,\"Profiles\":[],\"LightingPresets\":[]}" })
+        Throws<InvalidDataException>(() => Import(target, System.Text.Encoding.UTF8.GetBytes(bad), out _, out _), "reject other files");
+    byte[] unsafeSpeed = ProfileExchange.Write(source with { Profiles = [new() { MaximumRpm = 9000 }] });
+    Throws<InvalidDataException>(() => Import(target, unsafeSpeed, out _, out _), "reject an impossible speed");
 }

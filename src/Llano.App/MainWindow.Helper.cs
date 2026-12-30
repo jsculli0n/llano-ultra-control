@@ -89,16 +89,18 @@ public partial class MainWindow
             var overlay = settings.StatsOverlay;
             bool needTemperature = DashboardVisible ||
                 runningProfile is { Mode: not FanMode.Fixed } && controller.Enabled ||
+                controller.Enabled && settings.TemperatureAlert.Enabled || settings.LightingFollowsTemperature ||
                 overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuTemperature);
             bool needClock = overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuClock);
+            bool needPower = overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuPower);
             bool missingProfileCpu = controller.Enabled && runningProfile is { Mode: FanMode.SharedCurve or FanMode.SeparateCurves } custom &&
                 custom.ActiveSensors.Any(id => IsHardwareCpuSensor(id) &&
                     !local.TemperatureSensors.Any(r => r.Id == id && TemperatureIsFresh(r)));
             if (missingProfileCpu || needTemperature && !localHasTemperature ||
-                needClock && ReadHardwareCpuClock(local.Readings) is null)
+                needClock && ReadHardwareCpuClock(local.Readings) is null || needPower && ReadCpuPower(local.Readings) is null)
             {
                 request |= TelemetryRequest.Cpu;
-                if (!(DashboardVisible && Navigation.SelectedItem == SensorsPage) && !needClock &&
+                if (!(DashboardVisible && Navigation.SelectedItem == SensorsPage) && !needClock && !needPower &&
                     !(overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuUsage)))
                     request |= TelemetryRequest.TemperaturesOnly;
             }

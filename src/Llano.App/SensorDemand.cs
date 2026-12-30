@@ -24,6 +24,9 @@ internal sealed record SensorDemand(bool ExtendedHardware, bool AllFields, Stats
             (Component.Memory, "%") => Overlay.HasFlag(StatsMetrics.MemoryUsage),
             (Component.Cpu, "MHz") => Overlay.HasFlag(StatsMetrics.CpuClock),
             (Component.Gpu, "MHz") => Overlay.HasFlag(StatsMetrics.GpuClock),
+            (Component.Cpu, "W") => Overlay.HasFlag(StatsMetrics.CpuPower),
+            (Component.Gpu, "W") => Overlay.HasFlag(StatsMetrics.GpuPower),
+            (Component.Gpu, "GB" or "MB") => Overlay.HasFlag(StatsMetrics.GpuMemory),
             _ => false
         };
 }

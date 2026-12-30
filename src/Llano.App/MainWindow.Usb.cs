@@ -17,7 +17,9 @@ public partial class MainWindow
         string? expected = cooler?.DevicePath;
         string? owned = controlledDevice;
         var lighting = pendingLighting;
+        var heat = pendingHeat;
         pendingLighting = null;
+        pendingHeat = null;
         lightingInFlight = lighting is not null;
         // Keep a failed lighting write from pausing an active cooling session.
         if (lightingInFlight) rpm = null;
@@ -78,14 +80,15 @@ public partial class MainWindow
             {
                 controlledDevice = null;
                 controller.Update(clock.Elapsed, NoTemperatures, connected: true, physicalOverride: true);
-                pendingLighting ??= lighting;
+                if (heat is null) pendingLighting ??= lighting;
             }
             else if (writeConfirmed)
             {
                 if (rpm.HasValue) controlledDevice = cooler?.DevicePath;
-                if (lighting is not null) RememberLighting(lighting);
+                if (heat is { } level) temperatureLighting.Confirm(level);
+                else if (lighting is not null) RememberLighting(lighting);
             }
-            else if (lighting is not null && IsCurrent()) ShowMessage("The cooler was unavailable. Apply the lighting settings again.");
+            else if (lighting is not null && heat is null && IsCurrent()) ShowMessage("The cooler was unavailable. Apply the lighting settings again.");
             if (IsCurrent() && rpm.HasValue && status is { SoftwareControl: true } && cooler?.DevicePath == expected)
             {
                 controlledDevice = cooler?.DevicePath;
@@ -130,7 +133,8 @@ public partial class MainWindow
                     PauseControl();
                     NotifyWhenHidden("Cooling is paused because the cooler stopped accepting speed changes. Open the app to resume.");
                 }
-                ShowMessage($"Couldn’t apply the cooler settings. {error.Message}");
+                // Automatic colours try again by themselves.
+                if (heat is null) ShowMessage($"Couldn’t apply the cooler settings. {error.Message}");
                 return;
             }
             cooler = null;

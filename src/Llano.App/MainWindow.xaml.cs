@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private readonly Forms.ToolStripMenuItem pauseMenu;
     private readonly Forms.ToolStripMenuItem resumeMenu;
     private readonly Forms.ToolStripMenuItem overlayMenu;
+    private readonly Forms.ToolStripMenuItem updateMenu;
     private readonly Dictionary<CoolingMode, Forms.ToolStripMenuItem> modeMenus = new();
     private AppSettings settings;
     private FanProfile? runningProfile;
@@ -45,6 +46,8 @@ public partial class MainWindow : Window
     private bool driveHardware;
     private int controlGeneration;
     private Lighting? pendingLighting;
+    private HeatLevel? pendingHeat;
+    private Action? notificationAction;
     private SensorReading[] readings = [];
     private SensorReading[] temperatureSensors = [];
     private TimeSpan readingTime;
@@ -88,11 +91,14 @@ public partial class MainWindow : Window
             modeMenus.Add(mode, item);
             modes.DropDownItems.Add(item);
         }
+        modes.DropDownOpening += (_, _) => FillModeMenu(modes);
         menu.Items.Add(modes);
         menu.Items.Add(pauseMenu);
         menu.Items.Add(resumeMenu);
         overlayMenu = new("Show desktop stats", null, (_, _) => ToggleOverlayFromTray());
         menu.Items.Add(overlayMenu);
+        updateMenu = new("Update available", null, (_, _) => ShowUpdatePage()) { Visible = false };
+        menu.Items.Add(updateMenu);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Exit());
         tray = new()
@@ -127,7 +133,7 @@ public partial class MainWindow : Window
             }
         };
         tray.DoubleClick += (_, _) => ShowDashboard();
-        tray.BalloonTipClicked += (_, _) => ShowDashboard();
+        tray.BalloonTipClicked += (_, _) => (notificationAction ?? ShowDashboard)();
         IsVisibleChanged += (_, _) => UpdateVisiblePage();
         StateChanged += (_, _) =>
         {
@@ -149,6 +155,8 @@ public partial class MainWindow : Window
         if (demo) DemoToggle.IsChecked = true;
         else ChangeSimulation(this, null!);
         message = startupNotice;
+        // Saving would replace settings that couldn't be read, so wait for the user to change something.
+        if (startupNotice is not null) nextUpdateCheck = TimeSpan.MaxValue;
         _ = InitializeStartupOptionsAsync(trayLaunch);
         PowerOffAtShutdown.IsChecked = settings.PowerOffAtShutdown;
         if (trayLaunch && settings.PowerOffAtShutdown && !simulate)
@@ -237,11 +245,16 @@ public partial class MainWindow : Window
             HidDetails.Text = $"{hidSummary}\n{usbReadFailure}";
         }
 
+        UpdateAutomation(now);
         var decision = controller.Update(now, CurrentTemperatures(cpu, gpu),
             connected: !driveHardware || coolerStatus is { Powered: true },
             currentRpm: simulate ? lastDecision.TargetRpm :
                 driveHardware && coolerStatus is { Powered: true } status ? status.SettingRpm : null);
+        decision = UpdateCoolingTest(decision, now, cpu?.Value, gpu?.Value);
+        decision = noiseLimiter.Apply(decision, settings.NoiseLimit, DateTime.Now.Hour, now, cpu?.Value, gpu?.Value);
         lastDecision = decision;
+        UpdateTemperatureFeatures(now, cpu?.Value, gpu?.Value);
+        CheckForUpdatesWhenDue(now);
         int? observedRpm = simulate ? decision.TargetRpm : coolerStatus is { } current
             ? current.Powered ? current.SettingRpm : 0 : null;
         RecordHistory(observedRpm, cpu, gpu);
@@ -323,6 +336,7 @@ public partial class MainWindow : Window
         // Tab changes call Refresh immediately. Only the header and footer are shared by every tab.
         var page = Navigation.SelectedItem;
         if (page == OverviewPage || page == FanPage) UpdateCoolingActions();
+        if (page == OverviewPage) UpdateCoolingTestControls();
         if (page == OverviewPage || page == SettingsPage) UpdateRecoveryHelp();
         if (page == SettingsPage)
         {
@@ -358,6 +372,7 @@ public partial class MainWindow : Window
         Interlocked.Increment(ref controlGeneration);
         controlledDevice = null;
         pendingLighting = null;
+        pendingHeat = null;
         controller.Pause();
         if (refresh) Refresh();
     }
@@ -371,6 +386,7 @@ public partial class MainWindow : Window
     {
         if (!initialized || closing) return;
         if (DashboardVisible && Navigation.SelectedItem == OverviewPage) ShowHistory(DateTimeOffset.UtcNow);
+        ShowAutomationSettings();
         Refresh();
         UpdateLighting();
     }
@@ -381,6 +397,7 @@ public partial class MainWindow : Window
         bool wasSimulating = simulate;
         simulate = DemoToggle.IsChecked == true;
         if (simulate) signInPower = null;
+        ForgetAutomation();
         runningProfile = null;
         activeCoolingMode = null;
         if (wasSimulating != simulate)
@@ -513,12 +530,23 @@ public partial class MainWindow : Window
         controlledDevice = null;
         readingTime = sensorValidAfter = clock.Elapsed;
         controller.InvalidateConnection();
+        if (coolingTest is not null) EndCoolingTest(new(null, "The test stopped because the laptop went to sleep.", []));
+        noiseLimiter.Reset();
+        temperatureAlert.Reset();
+        temperatureLighting.Reset();
         _ = windowsCpuClock.StopAsync();
     }
 
     private void NotifyWhenHidden(string text)
     {
-        if (!DashboardVisible && !closing) tray.ShowBalloonTip(10000, "Llano Ultra Control", text, Forms.ToolTipIcon.Warning);
+        if (!DashboardVisible) Notify(text);
+    }
+
+    private void Notify(string text, Forms.ToolTipIcon icon = Forms.ToolTipIcon.Warning, Action? clicked = null)
+    {
+        if (closing) return;
+        notificationAction = clicked;
+        tray.ShowBalloonTip(10000, "Llano Ultra Control", text, icon);
     }
 
     private void ShowMessage(string text) => Footer.Text = message = text;
@@ -565,7 +593,7 @@ public partial class MainWindow : Window
             if (!ConfirmDiscardSettings("Settings are still being saved.")) return;
         }
         if (closing) return;
-        var workers = BeginShutdown();
+        var workers = Task.WhenAll(BeginShutdown(), ApplyExitChoiceAsync());
         Hide();
         statsOverlay?.Hide();
         try { await workers.WaitAsync(TimeSpan.FromSeconds(2)); }
@@ -602,6 +630,7 @@ public partial class MainWindow : Window
         lifetime.Cancel();
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         Application.Current.SessionEnding -= WindowsSessionEnding;
+        shortcuts.Dispose();
         tray.Visible = false;
         tray.ContextMenuStrip?.Dispose();
         tray.Icon?.Dispose();

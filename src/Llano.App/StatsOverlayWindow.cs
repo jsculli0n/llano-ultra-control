@@ -16,9 +16,12 @@ internal sealed class StatsOverlayWindow : Window
         (StatsMetrics.GpuUsage, "GPU", "%", "GPU usage"),
         (StatsMetrics.GpuTemperature, "GPU", "°C", "GPU temperature"),
         (StatsMetrics.GpuClock, "GPU", "GHz", "GPU clock"),
+        (StatsMetrics.GpuPower, "GPU", "W", "GPU power"),
+        (StatsMetrics.GpuMemory, "GPU", "GB", "Video memory"),
         (StatsMetrics.CpuUsage, "CPU", "%", "CPU usage"),
         (StatsMetrics.CpuTemperature, "CPU", "°C", "CPU temperature"),
         (StatsMetrics.CpuClock, "CPU", "GHz", "CPU clock"),
+        (StatsMetrics.CpuPower, "CPU", "W", "CPU power"),
         (StatsMetrics.MemoryUsage, "Memory", "%", "Memory usage"),
         (StatsMetrics.CoolerRpm, "Cooler", "RPM", "Cooler speed")
     ];
@@ -106,6 +109,8 @@ internal sealed class StatsOverlayWindow : Window
             "%" => $"{number:0}%",
             "°C" => $"{number:0}°C",
             "GHz" => $"{(estimated ? "≈" : "")}{number:0.00}GHz",
+            "W" => $"{number:0}W",
+            "GB" => $"{number:0.0}GB",
             "" => $"{number:0}",
             _ => $"{number:0} RPM"
         };

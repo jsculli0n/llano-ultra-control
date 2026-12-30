@@ -37,6 +37,7 @@ public partial class MainWindow
         loading = false;
         var previous = settings.LastLighting ?? settings.Profiles.First(p => p.Name == settings.SelectedProfile).Lighting;
         LoadLighting(previous);
+        LightingFollowsTemperature.IsChecked = settings.LightingFollowsTemperature;
     }
 
     private void ReloadLightingPresets(string? selectedName = null)
@@ -93,7 +94,13 @@ public partial class MainWindow
     private void ApplyRgb(object sender, RoutedEventArgs e)
     {
         if (!ApplyLighting.IsEnabled) return;
+        if (settings.LightingFollowsTemperature)
+        {
+            LightingFollowsTemperature.IsChecked = false;
+            Persist(settings with { LightingFollowsTemperature = false });
+        }
         pendingLighting = ReadLighting();
+        pendingHeat = null;
         ShowMessage("Applying lighting…");
         Refresh();
     }

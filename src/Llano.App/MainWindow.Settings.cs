@@ -18,6 +18,7 @@ public partial class MainWindow
         ThemePicker.SelectedIndex = (int)settings.Theme;
         CloseToTray.IsChecked = settings.CloseToTray;
         InitializeOverlayPreferences();
+        InitializeAutomationPreferences();
         AboutVersion.Text = $"Version {ReleaseVersion}  ·  {(StartupRegistration.IsInstalled ? "Installed" : "Portable")}";
         foreach (var button in new[] { OpenGuide, OpenLicence, OpenNotices })
             button.IsEnabled = File.Exists(Path.Combine(AppContext.BaseDirectory, (string)button.Tag));
@@ -82,6 +83,9 @@ public partial class MainWindow
         OverlaySettings.Visibility = VisibilityFor(section == OverlaySection);
         DiagnosticSettings.Visibility = VisibilityFor(section == DiagnosticSection);
         AboutSettings.Visibility = VisibilityFor(section == AboutSection);
+        AutomationSettings.Visibility = VisibilityFor(section == AutomationSection);
+        ShortcutSettings.Visibility = VisibilityFor(section == ShortcutSection);
+        ShowAutomationSettings();
         SettingsScroll.ScrollToTop();
     }
 

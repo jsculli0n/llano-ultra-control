@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 1.2.0
 
 - **Games and apps:** switch cooling when a chosen program comes to the front, and back when it closes. Set it up in **Settings → Automation**. It works while cooling is running and never overrides Pause or the dial.
 - **On battery:** choose a different cooling mode or curve for when the laptop is unplugged.

@@ -59,7 +59,7 @@ The same menu shows or hides desktop stats without opening the dashboard. This s
 The ZIP and MSI are unsigned. Windows may display a warning or block them under a local security policy. Download from the project’s release and compare the SHA-256 value with `SHA256SUMS.txt`. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
 
 ```powershell
-Get-FileHash .\LlanoUltraControl-1.1.0-win-x64-portable.zip -Algorithm SHA256
+Get-FileHash .\LlanoUltraControl-1.2.0-win-x64-portable.zip -Algorithm SHA256
 ```
 
 ## Uninstall

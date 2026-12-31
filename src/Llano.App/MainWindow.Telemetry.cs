@@ -8,6 +8,8 @@ namespace Llano.App;
 
 public partial class MainWindow
 {
+    // Each save rewrites the whole file, up to 170 KB. Exit also saves, so only a crash can lose this much.
+    private static readonly TimeSpan HistorySaveInterval = TimeSpan.FromMinutes(10);
     private readonly CoolingHistory liveHistory = new();
     private readonly string historyPath = Path.Combine(AppDataFiles.DirectoryPath, AppDataFiles.HistoryName);
     private CoolingHistory demoHistory = new();
@@ -26,7 +28,7 @@ public partial class MainWindow
             historyReadFailed = true;
             Debug.WriteLine($"Cooling history load failed ({error.GetType().Name}, 0x{error.HResult:X8}).");
         }
-        nextHistorySave = clock.Elapsed + TimeSpan.FromMinutes(2);
+        nextHistorySave = clock.Elapsed + HistorySaveInterval;
     }
 
     private void RecordHistory(int? rpm, SensorReading? cpu, SensorReading? gpu)
@@ -44,7 +46,7 @@ public partial class MainWindow
         if (historyChanged && clock.Elapsed >= nextHistorySave && historySave is null)
         {
             historyChanged = false;
-            nextHistorySave = clock.Elapsed + TimeSpan.FromMinutes(2);
+            nextHistorySave = clock.Elapsed + HistorySaveInterval;
             var data = liveHistory.Archive();
             historySave = Task.Run(() => WriteHistory(data));
         }

@@ -8,10 +8,26 @@ public sealed class CoolingAutomation
     private uint process;
     private uint checkedForeground;
     private TimeSpan? closedAt;
+    private CoolingChoice? dismissed;
 
     public string? ActiveProgram { get; private set; }
 
     public void Reset()
+    {
+        ForgetProgram();
+        dismissed = null;
+    }
+
+    // The user picked something else. Leave it alone until the rules ask for a different choice, or for none.
+    public void Dismiss(CoolingChoice choice) => dismissed = choice;
+
+    // A renamed profile is still the same choice.
+    public void RenameProfile(string from, string to)
+    {
+        if (dismissed?.Profile == from) dismissed = new(Profile: to);
+    }
+
+    private void ForgetProgram()
     {
         ActiveProgram = null;
         process = checkedForeground = 0;
@@ -22,8 +38,16 @@ public sealed class CoolingAutomation
     public CoolingChoice? Evaluate(TimeSpan now, AppRule[] rules, CoolingChoice? batteryChoice, bool onBattery,
         uint foreground, Func<uint, string?> programOf)
     {
+        var wanted = Match(now, rules, batteryChoice, onBattery, foreground, programOf);
+        if (wanted != dismissed) dismissed = null;
+        return dismissed is null ? wanted : null;
+    }
+
+    private CoolingChoice? Match(TimeSpan now, AppRule[] rules, CoolingChoice? batteryChoice, bool onBattery,
+        uint foreground, Func<uint, string?> programOf)
+    {
         AppRule? active = null;
-        if (rules.Length == 0) Reset();
+        if (rules.Length == 0) ForgetProgram();
         else
         {
             // The name of a process never changes, so an unmatched window costs one lookup.
@@ -44,7 +68,7 @@ public sealed class CoolingAutomation
                 else closedAt ??= now;
                 if (active is null || closedAt is { } closed && now - closed >= ReturnDelay)
                 {
-                    Reset();
+                    ForgetProgram();
                     active = null;
                 }
             }

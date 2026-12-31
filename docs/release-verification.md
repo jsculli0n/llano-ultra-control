@@ -22,4 +22,5 @@ Use a clean Windows 11 x64 test machine or disposable VM. Keep a test copy of th
 - Connect a disposable keyboard through the cooler. Leave storage disconnected for this test. Verify keyboard input before and after restarting Windows.
 - With automatic cooler power disabled, shut down Windows and verify that the app sends no power command. With the setting and Windows sign-in startup enabled, test both shutdown and restart. Verify that the cooler turns off at shutdown, turns on at sign-in, and restores USB control and keyboard input. Turn the cooler off manually and verify that it stays off during the same session.
 - Record the machine, cooler revision and observations. Document any interruption or failed test before publishing the release.
+- On an AMD Ryzen laptop without PawnIO, check that the CPU temperature shows as unavailable, not 0°C, and that HWiNFO supplies it when shared memory is on.
 - Apply a custom curve with an unsaved edit and enable resume at sign-in. Save a different profile, sign out and sign back in. Confirm that the first curve's limits and sensor selections are active. Then apply Manual and confirm that the next sign-in restores its RPM.

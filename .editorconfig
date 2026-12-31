@@ -1,0 +1,16 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,c,ps1,cmd}]
+indent_size = 4
+
+[*.{xaml,wxs,csproj,wixproj,props,config,json,yml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

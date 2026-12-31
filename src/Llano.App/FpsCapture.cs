@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
 using System.Security.Cryptography;
@@ -12,8 +11,7 @@ internal sealed class FpsCapture(bool helperSession = false)
     private readonly Dictionary<ulong, (int Count, double Milliseconds)> chains = new();
     private uint foreground;
     private bool enabled;
-    private CancellationTokenSource? request;
-    private Task worker = Task.CompletedTask;
+    private readonly RestartableWorker capture = new();
     private string? status;
     public string? Status => Volatile.Read(ref status);
 
@@ -46,29 +44,16 @@ internal sealed class FpsCapture(bool helperSession = false)
             Volatile.Write(ref foreground, target);
             chains.Clear();
         }
-        if (request is { } stopping)
-        {
-            stopping.Cancel();
-            _ = worker.ContinueWith(_ => stopping.Dispose(), TaskScheduler.Default);
-            request = null;
-        }
+        // Stop first, so the previous capture can't write its status after this clears it.
+        _ = capture.StopAsync();
         Volatile.Write(ref status, null);
-        if (target == 0) return;
-
-        var source = request = new CancellationTokenSource();
-        var stop = source.Token;
-        var previous = worker;
-        worker = Task.Run(async () =>
-        {
-            await previous;
-            if (!stop.IsCancellationRequested) await CaptureAsync(target, stop);
-        });
+        if (target != 0) capture.Start(stop => CaptureAsync(target, stop));
     }
 
     public Task StopAsync()
     {
         SetEnabled(false);
-        return worker;
+        return capture.StopAsync();
     }
 
     private async Task CaptureAsync(uint target, CancellationToken token)
@@ -122,7 +107,7 @@ internal sealed class FpsCapture(bool helperSession = false)
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception error) when (error is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception error)
         {
             Debug.WriteLine(error);
             if (!token.IsCancellationRequested) Volatile.Write(ref status, "FPS capture couldn’t start.");

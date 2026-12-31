@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
@@ -173,8 +172,7 @@ internal static class TelemetryHelper
 internal sealed class TelemetryClient(Stopwatch clock)
 {
     private int requested;
-    private Task worker = Task.CompletedTask;
-    private CancellationTokenSource? active;
+    private readonly RestartableWorker worker = new();
     private TelemetryReading? latest;
     private string? status;
 
@@ -187,25 +185,11 @@ internal sealed class TelemetryClient(Stopwatch clock)
         if (Interlocked.Exchange(ref requested, (int)request) == (int)request) return;
         if (request == TelemetryRequest.None)
         {
-            if (active is { } source)
-            {
-                source.Cancel();
-                _ = worker.ContinueWith(_ => source.Dispose(), TaskScheduler.Default);
-                active = null;
-            }
+            _ = worker.StopAsync();
             Volatile.Write(ref latest, null);
             Volatile.Write(ref status, null);
         }
-        else if (active is null)
-        {
-            var source = active = new CancellationTokenSource();
-            Task previous = worker;
-            worker = Task.Run(async () =>
-            {
-                await previous;
-                if (!source.IsCancellationRequested) await ReadAsync(source.Token);
-            });
-        }
+        else if (!worker.Started) worker.Start(ReadAsync);
     }
 
     private async Task ReadAsync(CancellationToken stop)
@@ -237,8 +221,8 @@ internal sealed class TelemetryClient(Stopwatch clock)
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException or
-                InvalidDataException or JsonException or InvalidOperationException or COMException or Win32Exception)
+            // Task Scheduler and pipe errors arrive as many exception types. Any of them only delays the next attempt.
+            catch (Exception error)
             {
                 if (stop.IsCancellationRequested) break;
                 Volatile.Write(ref latest, null);

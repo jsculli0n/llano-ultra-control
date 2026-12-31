@@ -10,7 +10,6 @@ public partial class MainWindow
     private readonly TemperatureAlert temperatureAlert = new();
     private readonly TemperatureLighting temperatureLighting = new();
     private CoolingChoice? automaticChoice;
-    private CoolingChoice? dismissedChoice;
     // What the user chose. A rule borrows the cooler and gives it back.
     private (FanProfile Profile, CoolingMode? Mode)? ownCooling;
 
@@ -18,15 +17,12 @@ public partial class MainWindow
     private void UpdateAutomation(TimeSpan now)
     {
         if (!controller.Enabled) ReturnOwnCooling();
-        if (simulate || !controller.Enabled || !driveHardware || coolingTest is not null ||
-            settings.AppRules.Length == 0 && settings.BatteryChoice is null && automaticChoice is null) return;
+        if (simulate || !controller.Enabled || !driveHardware || coolingTest is not null) return;
 
         bool onBattery = settings.BatteryChoice is not null &&
             Forms.SystemInformation.PowerStatus.PowerLineStatus == Forms.PowerLineStatus.Offline;
         var wanted = automation.Evaluate(now, settings.AppRules, settings.BatteryChoice, onBattery,
             settings.AppRules.Length == 0 ? 0 : ForegroundProgram.ProcessId(), ForegroundProgram.NameOf);
-        if (wanted != dismissedChoice) dismissedChoice = null;
-        else if (wanted is not null) return;
         if (wanted == automaticChoice) return;
 
         FanProfile next;
@@ -58,14 +54,14 @@ public partial class MainWindow
     private void DismissAutomation()
     {
         if (automaticChoice is null) return;
-        dismissedChoice = automaticChoice;
+        automation.Dismiss(automaticChoice);
         automaticChoice = null;
         ownCooling = null;
     }
 
     private void ForgetAutomation()
     {
-        automaticChoice = dismissedChoice = null;
+        automaticChoice = null;
         ownCooling = null;
         automation.Reset();
     }

@@ -26,6 +26,8 @@ The installer build compiles the native Windows launcher using a pinned llvm-min
 
 Each pull request and each push to `main` builds the app and the MSI on Windows with GitHub Actions. The workflow then upgrades from a published release, starts the app in simulation and uninstalls it. `tests/Installer/Check-Msi.ps1` runs only there because it removes the installed app and its settings. The runner has no cooler, so hardware checks stay manual.
 
+CI treats build warnings as errors, including a high or critical advisory for a dependency. If an advisory appears for a package you can't update yet, review it and add a `NuGetAuditSuppress` item with the reason.
+
 ## Dependency checks
 
 Restore audits direct and transitive NuGet packages. Run these checks before packaging.
@@ -47,4 +49,4 @@ dotnet run --project tests/Llano.Checks -- --probe
 dotnet run --project tests/Llano.Checks -- --listen
 ```
 
-These commands are read-only. See the [USB protocol](usb-protocol.md) and [release verification checklist](release-verification.md).
+These commands are read-only. See the [architecture](architecture.md), [USB protocol](usb-protocol.md) and [release verification checklist](release-verification.md).

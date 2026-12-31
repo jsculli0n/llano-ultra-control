@@ -85,7 +85,7 @@ public partial class MainWindow
         if (UseTelemetryHelper)
         {
             bool localHasTemperature = local.TemperatureSensors.Any(r => r.Component == Component.Cpu &&
-                TemperatureRank(r) < int.MaxValue && TemperatureIsFresh(r));
+                SensorSelection.TemperatureRank(r) < int.MaxValue && TemperatureIsFresh(r));
             var overlay = settings.StatsOverlay;
             bool needTemperature = DashboardVisible ||
                 runningProfile is { Mode: not FanMode.Fixed } && controller.Enabled ||
@@ -94,10 +94,10 @@ public partial class MainWindow
             bool needClock = overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuClock);
             bool needPower = overlay.Enabled && overlay.Metrics.HasFlag(StatsMetrics.CpuPower);
             bool missingProfileCpu = controller.Enabled && runningProfile is { Mode: FanMode.SharedCurve or FanMode.SeparateCurves } custom &&
-                custom.ActiveSensors.Any(id => IsHardwareCpuSensor(id) &&
+                custom.ActiveSensors.Any(id => SensorSelection.IsHardwareCpuSensor(id) &&
                     !local.TemperatureSensors.Any(r => r.Id == id && TemperatureIsFresh(r)));
             if (missingProfileCpu || needTemperature && !localHasTemperature ||
-                needClock && ReadHardwareCpuClock(local.Readings) is null || needPower && ReadCpuPower(local.Readings) is null)
+                needClock && SensorSelection.CpuClock(local.Readings, Freshness) is null || needPower && SensorSelection.CpuPower(local.Readings, Freshness) is null)
             {
                 request |= TelemetryRequest.Cpu;
                 if (!(DashboardVisible && Navigation.SelectedItem == SensorsPage) && !needClock && !needPower &&
@@ -127,9 +127,4 @@ public partial class MainWindow
             UpdateHelperStatus();
         return usingHelperReadings;
     }
-
-    private static bool IsHardwareCpuSensor(string id) =>
-        id.StartsWith("lhm:/intelcpu/", StringComparison.Ordinal) ||
-        id.StartsWith("lhm:/amdcpu/", StringComparison.Ordinal) ||
-        id.StartsWith("lhm:/genericcpu/", StringComparison.Ordinal);
 }

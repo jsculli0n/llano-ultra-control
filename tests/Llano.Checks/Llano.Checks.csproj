@@ -10,5 +10,9 @@
     <Compile Include="..\..\src\Llano.App\PresentMonCsv.cs" Link="PresentMonCsv.cs" />
     <Compile Include="..\..\src\Llano.App\SettingsWriter.cs" Link="SettingsWriter.cs" />
     <Compile Include="..\..\src\Llano.App\SensorDemand.cs" Link="SensorDemand.cs" />
+    <Compile Include="..\..\src\Llano.App\SensorReading.cs" Link="SensorReading.cs" />
+    <Compile Include="..\..\src\Llano.App\SensorSelection.cs" Link="SensorSelection.cs" />
+    <Compile Include="..\..\src\Llano.App\HwinfoTemperatures.cs" Link="HwinfoTemperatures.cs" />
+    <Compile Include="..\..\src\Llano.App\RestartableWorker.cs" Link="RestartableWorker.cs" />
   </ItemGroup>
 </Project>

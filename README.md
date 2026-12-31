@@ -2,9 +2,9 @@
 
 An open-source, lightweight alternative to Myth.cool for the Llano V12 Ultra cooling pad. Control the external fan and RGB lighting over USB, see how cooling responds to CPU and GPU temperatures, and keep an eye on performance with a compact desktop overlay.
 
-**[Download the Windows MSI](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.2.0/LlanoUltraControl-1.2.0-win-x64.msi)** · **[Download the portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.2.0/LlanoUltraControl-1.2.0-win-x64-portable.zip)** · [Release notes and checksums](https://github.com/jsculli0n/llano-ultra-control/releases/latest)
+**[Download the Windows MSI](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.2.1/LlanoUltraControl-1.2.1-win-x64.msi)** · **[Download the portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.2.1/LlanoUltraControl-1.2.1-win-x64-portable.zip)** · [Release notes and checksums](https://github.com/jsculli0n/llano-ultra-control/releases/latest)
 
-If the .NET 10 Desktop Runtime (x64) is already installed, use the [small portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.2.0/LlanoUltraControl-1.2.0-win-x64-portable-small.zip).
+If the .NET 10 Desktop Runtime (x64) is already installed, use the [small portable ZIP](https://github.com/jsculli0n/llano-ultra-control/releases/download/v1.2.1/LlanoUltraControl-1.2.1-win-x64-portable-small.zip).
 
 **Cooler not recognised?** [Run the USB check and submit your HID report](#submit-a-hid-report) to help us identify other V12 Ultra revisions.
 
@@ -66,6 +66,7 @@ The report helps us compare USB IDs, hardware revisions, HID usages and report s
 
 - [User guide](docs/user-guide.md) for setup, controls, USB troubleshooting and download verification
 - [Build from source](docs/build.md) for build commands and hardware checks
+- [Architecture](docs/architecture.md) for how the code fits together
 - [Report an issue](https://github.com/jsculli0n/llano-ultra-control/issues/new) with your app version, cooler revision and steps to reproduce
 
 [MIT licence](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)

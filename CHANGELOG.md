@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 1.2.1
 
 - **AMD Ryzen laptops:** a CPU temperature of 0°C, which appears when the sensor driver isn’t available, is no longer trusted. It could hold the fan at its minimum speed under load and stop the high temperature alert. The app now uses HWiNFO or **Sensor and FPS access** instead, and says so when neither has a reading.
 - FPS and helper readings recover from an unexpected error without restarting the app.

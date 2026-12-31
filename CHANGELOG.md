@@ -1,5 +1,12 @@
 # Release notes
 
+## Unreleased
+
+- **AMD Ryzen laptops:** a CPU temperature of 0°C, which appears when the sensor driver isn’t available, is no longer trusted. It could hold the fan at its minimum speed under load and stop the high temperature alert. The app now uses HWiNFO or **Sensor and FPS access** instead, and says so when neither has a reading.
+- FPS and helper readings recover from an unexpected error without restarting the app.
+- Renaming a custom curve no longer undoes a cooling mode you picked while a game or battery rule was active. A rule that you remove and add again now applies.
+- Cooling history is saved every ten minutes instead of every two, to write less to the disk. It is still saved when the app exits.
+
 ## 1.2.0
 
 - **Games and apps:** switch cooling when a chosen program comes to the front, and back when it closes. Set it up in **Settings → Automation**. It works while cooling is running and never overrides Pause or the dial.

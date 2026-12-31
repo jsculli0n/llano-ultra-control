@@ -66,6 +66,7 @@ The report helps us compare USB IDs, hardware revisions, HID usages and report s
 
 - [User guide](docs/user-guide.md) for setup, controls, USB troubleshooting and download verification
 - [Build from source](docs/build.md) for build commands and hardware checks
+- [Architecture](docs/architecture.md) for how the code fits together
 - [Report an issue](https://github.com/jsculli0n/llano-ultra-control/issues/new) with your app version, cooler revision and steps to reproduce
 
 [MIT licence](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)

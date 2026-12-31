@@ -83,60 +83,11 @@ public partial class MainWindow
             filtered.Length == 0 ? "No sensors match the filters." : $"{filtered.Length:N0} of {readings.Length:N0} sensors";
     }
 
-    private bool IsFresh(SensorReading reading) =>
-        reading.SampledAt <= readingTime && readingTime - reading.SampledAt <= TimeSpan.FromSeconds(5) &&
-        reading.SampledAt >= sensorValidAfter;
-
-    private bool TemperatureIsFresh(SensorReading reading) =>
-        reading.Value is >= -40 and <= 150 && IsFresh(reading);
-
-    private SensorReading? PreferredTemperature(Component component)
-    {
-        SensorReading? best = null;
-        (int Device, int Sensor, int Provider, double NegativeTemperature) bestRank = default;
-        foreach (var reading in temperatureSensors)
-        {
-            if (reading.Component != component || !TemperatureIsFresh(reading)) continue;
-            int sensor = TemperatureRank(reading);
-            if (sensor == int.MaxValue) continue;
-            // Find one winner per tick. Equal ranks retain device enumeration order.
-            var rank = (component == Component.Gpu ? GraphicsPriority(reading) : 0, sensor,
-                reading.Id.StartsWith("lhm:", StringComparison.Ordinal) ? 0 : 1, -reading.Value!.Value);
-            if (best is not null && rank.CompareTo(bestRank) >= 0) continue;
-            best = reading;
-            bestRank = rank;
-        }
-        return best;
-    }
-
-    private static int TemperatureRank(SensorReading reading)
-    {
-        string name = reading.Name.Trim().ToUpperInvariant();
-        if (reading.Component == Component.Gpu)
-            return name switch
-            {
-                "GPU CORE" or "GPU TEMPERATURE" or "GPU EDGE" or "GPU EDGE TEMPERATURE" or "TEMPERATURE" => 0,
-                "GPU HOT SPOT" or "GPU HOT SPOT TEMPERATURE" or "GPU HOTSPOT TEMPERATURE" or "GPU JUNCTION TEMPERATURE" => 1,
-                _ => int.MaxValue
-            };
-        return name switch
-        {
-            "CPU PACKAGE" or "CPU (TCTL/TDIE)" or "CORE (TCTL/TDIE)" or "CPU (TDIE)" or "CORE (TDIE)" or "PACKAGE" => 0,
-            "CORE MAX" or "CPU DIE (AVERAGE)" or "CCDS MAX (TDIE)" => 1,
-            "CPU (TCTL)" or "CORE (TCTL)" or "CORE AVERAGE" => 2,
-            _ => int.MaxValue
-        };
-    }
-
-    private static int GraphicsPriority(SensorReading reading)
-    {
-        if (reading.Id.StartsWith("lhm:/gpu-intel/", StringComparison.Ordinal) ||
-            reading.Id.StartsWith("lhm:/gpu-nvidia/", StringComparison.Ordinal) ||
-            reading.Hardware.Contains("GeForce", StringComparison.OrdinalIgnoreCase) ||
-            reading.Hardware.Contains("Radeon RX", StringComparison.OrdinalIgnoreCase) ||
-            reading.Hardware.Contains("Radeon Pro", StringComparison.OrdinalIgnoreCase)) return 0;
-        return reading.Id.StartsWith("lhm:/gpu-intel-integrated/", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
-    }
+    private SensorFreshness Freshness => new(readingTime, sensorValidAfter);
+    private bool IsFresh(SensorReading reading) => Freshness.Includes(reading);
+    private bool TemperatureIsFresh(SensorReading reading) => Freshness.IncludesTemperature(reading);
+    private SensorReading? PreferredTemperature(Component component) =>
+        SensorSelection.PreferredTemperature(temperatureSensors, component, Freshness);
 
     private void UpdateSensorSelectors(string[]? sharedIds = null, string? cpuId = null, string? gpuId = null, bool force = false)
     {

@@ -91,7 +91,7 @@ public partial class MainWindow
         var options = settings.StatsOverlay;
         bool captureFps = WantsFps;
         bool showCpuClock = options.Enabled && options.Metrics.HasFlag(StatsMetrics.CpuClock);
-        double? hardwareCpuClock = showCpuClock ? ReadHardwareCpuClock(readings) : null;
+        double? hardwareCpuClock = showCpuClock ? SensorSelection.CpuClock(readings, Freshness) : null;
         bool estimateCpuClock = showCpuClock && !simulate && hardwareCpuClock is null;
         if (!estimateCpuClock) _ = windowsCpuClock.StopAsync();
         fpsCapture.SetEnabled(captureFps && !UseTelemetryHelper);
@@ -128,7 +128,7 @@ public partial class MainWindow
             double? cpuClock = estimateCpuClock ? windowsCpuClock.ReadMhz() : hardwareCpuClock;
             statsOverlay.SetReading(StatsMetrics.CpuClock, cpuClock / 1000, estimated: estimateCpuClock);
         }
-        if (options.Metrics.HasFlag(StatsMetrics.CpuPower)) statsOverlay.SetReading(StatsMetrics.CpuPower, ReadCpuPower(readings));
+        if (options.Metrics.HasFlag(StatsMetrics.CpuPower)) statsOverlay.SetReading(StatsMetrics.CpuPower, SensorSelection.CpuPower(readings, Freshness));
         if (options.Metrics.HasFlag(StatsMetrics.GpuPower))
             statsOverlay.SetReading(StatsMetrics.GpuPower, (Find(Component.Gpu, "W", "GPU Package", gpu?.Hardware) ??
                 Find(Component.Gpu, "W", "GPU Core", gpu?.Hardware) ?? Find(Component.Gpu, "W", "GPU Power", gpu?.Hardware))?.Value);
@@ -140,48 +140,7 @@ public partial class MainWindow
         double? FindMemory(string name) => Find(Component.Gpu, "GB", name, gpu?.Hardware)?.Value ??
             Find(Component.Gpu, "MB", name, gpu?.Hardware)?.Value / 1024;
 
-        SensorReading? Find(Component kind, string unit, string name, string? hardware = null)
-        {
-            SensorReading? best = null;
-            int priority = int.MaxValue;
-            foreach (var reading in readings)
-            {
-                if (reading.Component != kind || reading.Unit != unit || !reading.Value.HasValue ||
-                    !reading.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-                    hardware is not null && reading.Hardware != hardware || !IsFresh(reading)) continue;
-                int rank = kind == Component.Gpu ? GraphicsPriority(reading) : 0;
-                if (rank == 0) return reading;
-                if (rank >= priority) continue;
-                priority = rank;
-                best = reading;
-            }
-            return best;
-        }
-    }
-
-    private double? ReadCpuPower(SensorReading[] sensors)
-    {
-        foreach (var reading in sensors)
-            if (reading is { Component: Component.Cpu, Unit: "W", Value: > 0, Name: "CPU Package" or "Package" } && IsFresh(reading))
-                return reading.Value;
-        return null;
-    }
-
-    private double? ReadHardwareCpuClock(SensorReading[] sensors)
-    {
-        double total = 0;
-        int count = 0;
-        foreach (var reading in sensors)
-        {
-            if (reading.Component != Component.Cpu || reading.Unit != "MHz" ||
-                reading.Value is not > 0 || !IsFresh(reading)) continue;
-            if (reading.Name.Equals("Core Average", StringComparison.OrdinalIgnoreCase) ||
-                reading.Name.Equals("Average Core Clock", StringComparison.OrdinalIgnoreCase)) return reading.Value;
-            if (!reading.Name.StartsWith("CPU Core", StringComparison.OrdinalIgnoreCase) &&
-                !reading.Name.StartsWith("Core #", StringComparison.OrdinalIgnoreCase)) continue;
-            total += reading.Value.Value;
-            count++;
-        }
-        return count == 0 ? null : total / count;
+        SensorReading? Find(Component kind, string unit, string name, string? hardware = null) =>
+            SensorSelection.Find(readings, Freshness, kind, unit, name, hardware);
     }
 }

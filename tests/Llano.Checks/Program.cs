@@ -1,6 +1,7 @@
 using Llano.App;
 using Llano.Core;
 using System.Runtime.InteropServices;
+using static Check;
 
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
@@ -235,6 +236,8 @@ CheckNoiseLimit();
 CheckTemperatureFeatures();
 CheckCoolingTest();
 CheckProfileExchange();
+SensorChecks.Run();
+await WorkerChecks.RunAsync();
 Equal(true, new SensorDemand(false, false, StatsMetrics.GpuPower).Includes(Component.Gpu, "W"), "read GPU power for the overlay");
 Equal(false, new SensorDemand(false, false, StatsMetrics.GpuPower).Includes(Component.Cpu, "W"), "skip CPU power until it is shown");
 Equal(true, new SensorDemand(false, false, StatsMetrics.GpuMemory).Includes(Component.Gpu, "MB"), "read video memory for the overlay");
@@ -530,19 +533,6 @@ static async Task CheckSettingsWriter(SettingsStore store)
     Equal(1200, store.Load().ManualRpm, "retry commits to disk");
 }
 
-static void Equal<T>(T expected, T actual, string name)
-{
-    if (!EqualityComparer<T>.Default.Equals(expected, actual))
-        throw new InvalidOperationException($"{name}: expected {expected}, got {actual}.");
-}
-
-static void Throws<T>(Action action, string name) where T : Exception
-{
-    try { action(); }
-    catch (T) { return; }
-    throw new InvalidOperationException($"{name}: expected {typeof(T).Name}.");
-}
-
 static TimeSpan At(int seconds) => TimeSpan.FromSeconds(seconds);
 
 static Dictionary<string, Temperature> Readings(int seconds, double? cpu, double? gpu, bool automatic = false)
@@ -593,6 +583,27 @@ static void CheckAutomation()
     running[4] = "browser.exe";
     automation.RulesChanged();
     Equal(boost, Step(19, 4), "a new rule matches the window already in front");
+
+    rules = [new("game.exe", curve)];
+    running[5] = "game.exe";
+    Equal(curve, Step(20, 5), "a rule can use a curve");
+    automation.Dismiss(curve);
+    Equal<CoolingChoice?>(null, Step(21, 5), "keep the user's own choice while the game runs");
+    automation.RenameProfile("Night", "Late");
+    rules = [new("game.exe", new(Profile: "Late"))];
+    Equal<CoolingChoice?>(null, Step(22, 5), "renaming a curve doesn't undo the user's choice");
+    Equal<CoolingChoice?>(null, Step(23, 5, battery: true), "a dismissed game still comes before the battery choice");
+    rules = [];
+    Step(24, 5);
+    rules = [new("game.exe", new(Profile: "Late"))];
+    automation.RulesChanged();
+    Equal(new CoolingChoice(Profile: "Late"), Step(25, 5), "a rule that was removed and added again applies");
+    automation.Dismiss(new(Profile: "Late"));
+    running.Remove(5);
+    Step(26, 3);
+    Step(34, 3);
+    running[6] = "game.exe";
+    Equal(new CoolingChoice(Profile: "Late"), Step(35, 6), "the next session of the game uses its rule again");
 }
 
 static void CheckNoiseLimit()

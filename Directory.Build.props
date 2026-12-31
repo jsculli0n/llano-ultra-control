@@ -3,6 +3,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <NuGetAuditMode>all</NuGetAuditMode>
+    <!-- CI fails on any warning, including a high or critical advisory for a dependency. Local builds only show them. -->
+    <TreatWarningsAsErrors Condition="'$(CI)' == 'true'">true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902</WarningsNotAsErrors>
     <Version>1.2.0</Version>
     <Authors>Llano Ultra Monitor contributors</Authors>
     <Copyright>Copyright (c) 2026 Llano Ultra Monitor contributors</Copyright>

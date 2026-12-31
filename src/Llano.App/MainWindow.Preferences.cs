@@ -155,6 +155,7 @@ public partial class MainWindow
 
     private void RenameInRules(string from, string to)
     {
+        automation.RenameProfile(from, to);
         if (!UsedByRules(from)) return;
         CoolingChoice renamed = new(Profile: to);
         if (automaticChoice?.Profile == from) automaticChoice = renamed;

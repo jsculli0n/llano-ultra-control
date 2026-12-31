@@ -292,7 +292,7 @@ public partial class MainWindow : Window
     {
         bool detailed = DashboardVisible && (Navigation.SelectedItem == SensorsPage || Navigation.SelectedItem == FanPage) ||
             controller.Enabled && runningProfile is { Mode: FanMode.SharedCurve } profile &&
-            profile.ActiveSensors.Any(id => !IsHardwareCpuSensor(id) &&
+            profile.ActiveSensors.Any(id => !SensorSelection.IsHardwareCpuSensor(id) &&
                 !id.StartsWith("lhm:/gpu", StringComparison.Ordinal) &&
                 !id.StartsWith("hwinfo:", StringComparison.Ordinal) && id is not (DemoCpuId or DemoGpuId));
         var overlay = settings.StatsOverlay;
